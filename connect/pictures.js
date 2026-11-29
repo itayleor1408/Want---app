@@ -5,7 +5,7 @@
 const PICTURES = {
   devices: 'laptop desktop tablet phone console',
   games: { chessapp: 'chess' },
-  tools: 'scratch godot',
+  tools: { scratch: 'scratch', godot: 'godot', vscode: 'vscode.png', gdevelop: 'gdevelop.png' },
   genres: { race: 'race', sport: 'football', adventure: 'adventure', puzzle: 'puzzles', strategy: 'chess', survive: 'survive', farm: 'farm' },
   cables: 'hdmi usb eth power wifi audio',
   int: 'robots ai computers coding electronics drones print3d animation web video photo music instr art comics design space planets dinos animals ocean nature weather mountains travel cars trains planes ships build machines science physics math history languages books movies theater fashion garden camping inventions money body puzzles sports football basketball swimming dance martial cooking pets cities chess lego safety',
@@ -26,12 +26,14 @@ for (const [group, options] of Object.entries(PICTURES)) {
 PICTURES.int.gamedesign = 'godot';
 const pictureOf = (group, id) => {
   const key = PICTURES[group]?.[id];
-  return typeof key === 'string' ? 'pictures/' + key + '.webp' : null;
+  return typeof key === 'string' ? 'pictures/' + key + (key.endsWith('.png') ? '' : '.webp') : null;
 };
 const PICTURE_FILES = [...new Set(Object.entries(PICTURES).flatMap(([group, options]) =>
   Object.keys(options).map(id => pictureOf(group, id))))];
 
 const SCREENSHOT_CREDITS = {
+  vscode: { author: 'Microsoft Corporation', source: 'https://github.com/microsoft/vscode-docs-archive/blob/master/docs/getstarted/images/userinterface/hero.png', license: 'CC BY 3.0 US', licenseURL: 'https://creativecommons.org/licenses/by/3.0/us/' },
+  gdevelop: { author: 'GDevelop documentation contributors', source: 'https://github.com/GDevelopApp/GDevelop-documentation/blob/main/docs/gdevelop5/interface/Project-Workspace.png', license: 'CC BY-SA 4.0', licenseURL: 'https://creativecommons.org/licenses/by-sa/4.0/' },
   godot: {
     author: 'Godot Engine',
     source: 'https://github.com/godotengine/godot-design/blob/master/screenshots/editor_tps_demo_1920x1080.jpg',

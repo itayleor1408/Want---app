@@ -84,3 +84,5 @@
 | `web.webp` | [picjumbo.com](https://www.pexels.com/photo/196644/) | [Pexels License](https://www.pexels.com/license/) | Cropped and resized |
 | `wifi.webp` | [Aditya Singh](https://www.pexels.com/photo/4218546/) | [Pexels License](https://www.pexels.com/license/) | Cropped and resized |
 | `wild.webp` | [Lloyd Douglas](https://www.pexels.com/photo/25754094/) | [Pexels License](https://www.pexels.com/license/) | Cropped and resized |
+| `vscode.png` | [Microsoft Corporation, VS Code user interface documentation (archived screenshot)](https://github.com/microsoft/vscode-docs-archive/blob/master/docs/getstarted/images/userinterface/hero.png) | [CC BY 3.0 US](https://creativecommons.org/licenses/by/3.0/us/) | Unmodified; trademark rights excluded |
+| `gdevelop.png` | [GDevelop documentation contributors, Project Workspace](https://github.com/GDevelopApp/GDevelop-documentation/blob/main/docs/gdevelop5/interface/Project-Workspace.png) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | Unmodified |
