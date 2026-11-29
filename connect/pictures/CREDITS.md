@@ -32,6 +32,7 @@
 | `farm.webp` | [Quang Nguyen Vinh](https://www.pexels.com/photo/2132171/) | [Pexels License](https://www.pexels.com/license/) | Cropped and resized |
 | `fashion.webp` | [Ylanite Koppens](https://www.pexels.com/photo/934070/) | [Pexels License](https://www.pexels.com/license/) | Cropped and resized |
 | `football.webp` | [Pixabay](https://www.pexels.com/photo/274422/) | [Pexels License](https://www.pexels.com/license/) | Cropped and resized |
+| `fortnite.webp` | [CHIP Online](https://www.chip.com.tr/haber/2020-oynayabileceginiz-en-iyi-10-bedava-pc-oyunu_89295.html) · [Original image](https://www.chip.com.tr/images/content/2020/07/20/2020072016205353772.jpg) | Permission confirmed by the Connect owner | Resized and converted to WebP |
 | `garden.webp` | [cottonbro studio](https://www.pexels.com/photo/4503269/) | [Pexels License](https://www.pexels.com/license/) | Cropped and resized |
 | `godot.webp` | [Godot Engine, TPS demo editor screenshot](https://github.com/godotengine/godot-design/blob/master/screenshots/editor_tps_demo_1920x1080.jpg) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Resized |
 | `hdmi.webp` | [Srattha Nualsate](https://www.pexels.com/photo/12997230/) | [Pexels License](https://www.pexels.com/license/) | Cropped and resized |
@@ -44,12 +45,15 @@
 | `machines.webp` | [Magda Ehlers](https://www.pexels.com/photo/2569839/) | [Pexels License](https://www.pexels.com/license/) | Cropped and resized |
 | `martial.webp` | [cottonbro studio](https://www.pexels.com/photo/4761792/) | [Pexels License](https://www.pexels.com/license/) | Cropped and resized |
 | `math.webp` | [Monstera Production](https://www.pexels.com/photo/6238048/) | [Pexels License](https://www.pexels.com/license/) | Cropped and resized |
+| `mc_rsmade-farm.webp` | [WIN.gg](https://win.gg/news/heres-how-to-build-an-automatic-sugarcane-farm-in-minecraft/) · [Original image](https://api.win.gg/wp-content/uploads/2021/07/heres-how-to-build-an-automatic-sugarcane-farm-in-minecraft-1.png) | Permission confirmed by the Connect owner | Resized and converted to WebP |
+| `minecraft.webp` | [Minecraft Wiki on Fandom](https://minecraft.fandom.com/wiki/Gameplay) · [Original image](https://static.wikia.nocookie.net/minecraft_gamepedia/images/6/60/Survival.png/revision/latest/scale-to-width-down/1200?cb=20220702034959) | Permission confirmed by the Connect owner | Resized and converted to WebP |
 | `money.webp` | [Pixabay](https://www.pexels.com/photo/210607/) | [Pexels License](https://www.pexels.com/license/) | Cropped and resized |
 | `moon.webp` | [NASA/JPL/USGS, Moon](https://images.nasa.gov/details/PIA00302) | [NASA Media Usage Guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/) | Cropped and resized |
 | `mountains.webp` | [eberhard grossgasteiger](https://www.pexels.com/photo/1366919/) | [Pexels License](https://www.pexels.com/license/) | Cropped and resized |
 | `movies.webp` | [Tima Miroshnichenko](https://www.pexels.com/photo/7991579/) | [Pexels License](https://www.pexels.com/license/) | Cropped and resized |
 | `music.webp` | [Pixabay](https://www.pexels.com/photo/164938/) | [Pexels License](https://www.pexels.com/license/) | Cropped and resized |
 | `nature.webp` | [Luis del Río](https://www.pexels.com/photo/15286/) | [Pexels License](https://www.pexels.com/license/) | Cropped and resized |
+| `np_do-sell.webp` | [PlatPrices / Who Needs a Hero?](https://platprices.com/game/145671-who-needs-a-hero) · [Original image](https://image.api.playstation.com/vulcan/ap/rnd/202411/0420/34847ca558ed020a41ea800e165f44444bd1aa60aca76992.jpg) | Permission confirmed by the Connect owner | Resized and converted to WebP |
 | `ocean.webp` | [David Willis](https://www.pexels.com/photo/4767913/) | [Pexels License](https://www.pexels.com/license/) | Cropped and resized |
 | `pets.webp` | [Chevanon Photography](https://www.pexels.com/photo/1108099/) | [Pexels License](https://www.pexels.com/license/) | Cropped and resized |
 | `phone.webp` | [Tyler Lastovich](https://www.pexels.com/photo/699122/) | [Pexels License](https://www.pexels.com/license/) | Cropped and resized |
@@ -61,6 +65,10 @@
 | `print3d.webp` | [Jakub Zerdzicki](https://www.pexels.com/photo/20341728/) | [Pexels License](https://www.pexels.com/license/) | Cropped and resized |
 | `puzzles.webp` | [Pixabay](https://www.pexels.com/photo/269399/) | [Pexels License](https://www.pexels.com/license/) | Cropped and resized |
 | `race.webp` | [Ezkol Arnak](https://www.pexels.com/photo/20196376/) | [Pexels License](https://www.pexels.com/license/) | Cropped and resized |
+| `rb_genre-obby.webp` | [Roblox / Needoh ASMR OBBY](https://www.roblox.com/th/games/121996561295842/Needoh-ASMR-OBBY) · [Original image](https://tr.rbxcdn.com/180DAY-1575aa3c57fb1f741d592fd0f7738732/768/432/Image/Webp/noFilter) | Permission confirmed by the Connect owner | Resized and converted to WebP |
+| `rb_genre-tycoon.webp` | [Roblox / Build A Factory Tycoon](https://www.roblox.com/games/99882939762109/Build-A-Factory-Tycoon) · [Original image](https://tr.rbxcdn.com/180DAY-1db6a64d99382bd7949802901ec1e9f7/500/280/Image/Jpeg/noFilter) | Permission confirmed by the Connect owner | Resized and converted to WebP |
+| `roblox.webp` | [MobileMatters](https://mobilematters.gg/guides/roblox/roblox-brookhaven-rp-girl-codes) · [Original image](https://prod.assets.earlygamecdn.com/images/Roblox-Brookhaven-RP-Girl-Codes.jpg?transform=Article+Webp) | Permission confirmed by the Connect owner | Resized and converted to WebP |
+| `robloxstudio.webp` | [Roblox Newsroom](https://about.roblox.com/tr/newsroom/2026/07/roblox-studio-fidelity-creator-interviews-twin-atlas-fluorlite-maximillian-ecos) · [Original image](https://cms-media.roblox.com/assets/56999d4a-a02d-44dd-bcb0-a59af40f0109.png) | Permission confirmed by the Connect owner | Resized and converted to WebP |
 | `robots.webp` | [Kindel Media](https://www.pexels.com/photo/8566472/) | [Pexels License](https://www.pexels.com/license/) | Cropped and resized |
 | `safety.webp` | [Dan  Nelson](https://www.pexels.com/photo/4973899/) | [Pexels License](https://www.pexels.com/license/) | Cropped and resized |
 | `science.webp` | [Chokniti Khongchum](https://www.pexels.com/photo/2280549/) | [Pexels License](https://www.pexels.com/license/) | Cropped and resized |
@@ -77,6 +85,7 @@
 | `theater.webp` | [Monica Silvestre](https://www.pexels.com/photo/713149/) | [Pexels License](https://www.pexels.com/license/) | Cropped and resized |
 | `trains.webp` | [Pixabay](https://www.pexels.com/photo/210182/) | [Pexels License](https://www.pexels.com/license/) | Cropped and resized |
 | `travel.webp` | [Porapak Apichodilok](https://www.pexels.com/photo/346885/) | [Pexels License](https://www.pexels.com/license/) | Cropped and resized |
+| `unity.webp` | [JeffsDevInfo on Medium](https://medium.com/%40jeffsdevinfo/more-productive-editor-layout-in-unity-314aba7469e5) · [Original image](https://miro.medium.com/1%2AiswXw_im7bPECm0doyeu7g.png) | Permission confirmed by the Connect owner | Resized and converted to WebP |
 | `usb.webp` | [kaboompics](https://www.pexels.com/photo/4219867/) | [Pexels License](https://www.pexels.com/license/) | Cropped and resized |
 | `video.webp` | [Kyle Loftus](https://www.pexels.com/photo/2510428/) | [Pexels License](https://www.pexels.com/license/) | Cropped and resized |
 | `volc.webp` | [Israel Torres](https://www.pexels.com/photo/17404089/) | [Pexels License](https://www.pexels.com/license/) | Cropped and resized |

@@ -1,5 +1,5 @@
 importScripts('pictures.js');
-const C = 'connect-v2-__BUILD__', FILES = ['./', 'index.html', 'tokens.css', 'bank1.js', 'bank2.js', 'chal.js', 'core.js', 'ui1.js', 'ui2.js', 'main.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'pictures.js', 'pictures/CREDITS.md', ...PICTURE_FILES];
+const C = 'connect-v3-__BUILD__', FILES = ['./', 'index.html', 'tokens.css', 'bank1.js', 'bank2.js', 'chal.js', 'core.js', 'ui1.js', 'ui2.js', 'main.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'pictures.js', 'pictures/CREDITS.md', ...PICTURE_FILES];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))); self.skipWaiting() });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('connect-') && x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())) });
 /* The app: network first (so a new version shows at once), saved copy when offline or slow. Works fully offline after the first visit. */

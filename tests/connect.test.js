@@ -124,14 +124,16 @@ module.exports = async browser => {
 
     // ---- pictures: placeholder first, then the uploaded picture
     await ev(p, () => { const s = newSession(); const c = { kind: 'q', fam: 'gm_played', why: [] }; s.log.push(mkAct(c, s)); go('q') }); await wait(p);
-    ok(L('a game without a picture shows a marked placeholder, not a fake image'), (await p.locator('.oi.ph').count()) >= 1 && (await p.locator('.ot img').count()) === 0);
+    ok(L('a game without a picture shows a marked placeholder, not a fake image'), (await p.locator('.ot[data-id=geometrydash] .oi.ph').count()) === 1);
+    const builtInGames = p.locator('.ot[data-id=minecraft] img, .ot[data-id=roblox] img, .ot[data-id=fortnite] img');
+    ok(L('the three built-in game screenshots load'), await builtInGames.count() === 3 && await builtInGames.evaluateAll(imgs => imgs.every(img => img.complete && img.naturalWidth > 0)));
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mP8z8BQz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC', 'base64');
     await ev(p, () => { go('imgs'); A.imgone({ id: 'minecraft' }) }); await wait(p);
     await p.setInputFiles('input[data-c=one]', { name: 'a.png', mimeType: 'image/png', buffer: png }); await p.waitForTimeout(600);
     await p.fill('[data-i=ialt]', 'a test screen'); await p.fill('[data-i=ilic]', 'my own'); await wait(p);
     ok(L('an uploaded picture is stored with alt text and license'), await ev(p, () => !!AS.minecraft && AS.minecraft.data.startsWith('data:image') && AS.minecraft.alt === 'a test screen' && AS.minecraft.lic === 'my own'));
     await ev(p, () => { closeSheet(true); const s = newSession(); s.log.push(mkAct({ kind: 'q', fam: 'gm_played', why: [] }, s)); go('q') }); await wait(p);
-    ok(L('the picture appears on the option'), (await p.locator('.ot img').count()) >= 1);
+    ok(L('the uploaded picture overrides the built-in image'), (await p.locator('.ot[data-id=minecraft] img').getAttribute('src')).startsWith('data:image/'));
 
     // ---- backup round trip
     const bk = await ev(p, () => { const json = exportJSON(), n = PR.sessions.length; const id = importJSON(json); return DB.mem['prof:' + id].sessions.length === n && JSON.parse(json).assets.length >= 1 });
