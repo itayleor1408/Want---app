@@ -210,6 +210,7 @@ const planText = p => `${p.title} · ${p.minutes} ${T('דקות', 'min')}\n${p.g
 /* ---------- images ---------- */
 const brandItems = () => { const m = {}; ['games', 'tools', 'ai'].forEach(c => CAT[c].forEach(o => { if (o.b) m[o.id] = m[o.id] || { id: o.id, n: o.n, cat: c } })); return Object.values(m) };
 const imgOf = id => AS[id] && AS[id].data ? AS[id].data : null;
+const brandPicture = x => imgOf(x.id) || pictureOf(x.cat, x.id);
 function fileToAsset(file, id) {
   return new Promise((res, rej) => { const fr = new FileReader(); fr.onerror = rej; fr.onload = () => { const im = new Image(); im.onerror = rej; im.onload = () => { const mx = 640, k = Math.min(1, mx / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); const prev = AS[id] || {}; const rec = Object.assign({ id, alt: '', src: '', lic: '', ver: 0 }, prev, { data: c.toDataURL('image/jpeg', .85), ts: now(), ver: (prev.ver || 0) + 1 }); AS[id] = rec; DB.set('asset:' + id, rec); res(rec) }; im.src = fr.result }; fr.readAsDataURL(file) });
 }

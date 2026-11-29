@@ -114,12 +114,13 @@ function qBody(ses, a, q) {
   if (!(q.k === 'y' && list.some(o => o.id === 'unsure')) && !(list.some(o => o.id === 'unsure'))) xr.push(pill('st' + (d.status === 'unsure' ? ' on' : ''), 'data-a="st" data-v="unsure"', T('לא יודע', 'I do not know')));
   xr.push(pill('', 'data-a="rmode" data-v="type"', ic('edit', 16) + T('משהו אחר', 'Something else')));
   xr.push(pill('st' + (d.status === 'nointerest' ? ' on' : ''), 'data-a="st" data-v="nointerest"', T('לא מעניין', 'Not interested')), pill('st' + (d.status === 'declined' ? ' on' : ''), 'data-a="st" data-v="declined"', T('לא רוצה לענות', 'I would rather not answer')));
-  return `<div class="qmid"><div class="og" style="--cols:${colsN()};--th:${th}px;--is:${iconS()}px">${show.map(o => tile(o, d.sel.includes(o.id))).join('')}</div>${list.length ? '' : `<div class="empty">${T('אין אפשרויות להצגה. אפשר להקליד תשובה.', 'No options to show. You can type an answer.')}</div>`}<div class="xr hs hrow">${xr.join('')}</div></div>`;
+  return `<div class="qmid"><div class="og" style="--cols:${colsN()};--th:${th}px;--is:${iconS()}px">${show.map(o => tile(o, d.sel.includes(o.id), typeof q.o === 'string' ? q.o : q.id)).join('')}</div>${list.length ? '' : `<div class="empty">${T('אין אפשרויות להצגה. אפשר להקליד תשובה.', 'No options to show. You can type an answer.')}</div>`}<div class="xr hs hrow">${xr.join('')}</div></div>`;
 }
-function tile(o, on) {
-  const col = MKCOL[hash(o.id) % MKCOL.length], lbl = L(o.l), img = o.b && imgOf(o.id); let vis;
+function tile(o, on, group) {
+  const col = MKCOL[hash(o.id) % MKCOL.length], lbl = L(o.l);
+  const uploaded = o.b && imgOf(o.id), img = uploaded || pictureOf(group, o.id); let vis;
   if (o.code && !o.b) vis = `<div class="ocode">${esc(o.code)}</div>`;
-  else if (img) vis = `<div class="oi"><img src="${img}" alt="${esc((AS[o.id] && AS[o.id].alt) || lbl)}" loading="lazy"></div>`;
+  else if (img) vis = `<div class="oi pic"><img${uploaded || SCREENSHOT_FILES.has(img) ? ' class="screen"' : ''} src="${esc(img)}" alt="${esc(uploaded ? AS[o.id].alt || '' : '')}" loading="lazy"></div>`;
   else if (o.b) vis = `<div class="oi ph" aria-hidden="true">${esc(initials(lbl))}<span class="nopic" title="${T('אין תמונה', 'No picture')}">${ic('imgoff', 14, 2)}</span></div>`;
   else if (/^\d+$/.test(lbl)) vis = `<div class="oi num">${lbl}</div>`;
   else vis = `<div class="oi">${ic(o.ic, 32)}</div>`;
