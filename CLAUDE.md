@@ -1,6 +1,6 @@
 # Working in this repo
 
-Two apps live here: **Penny** (`want3.html`, finance) and **Tempo** (`tempo/`, schedule and time).
+Three apps live here: **Penny** (`want3.html`, finance), **Tempo** (`tempo/`, schedule and time) and **Connect** (`connect/`, adaptive conversations that help a mentor get to know a student: questions, challenges, profile, lesson planning).
 The design language for both is in `.claude/skills/penny-design/SKILL.md`. Read it before touching any screen.
 
 ## The owner's standing rule: review every screen before you ship it

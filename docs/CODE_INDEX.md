@@ -11,6 +11,38 @@ Use it to jump straight to a function (`grep -n "name(" file`) instead of scanni
 
 `$`:274, `pp`:278, `C_`:296, `ic`:356, `loc`:459, `load`:462, `save`:464, `uid`:465, `esc`:466, `z`:468, `pd`:469, `addD`:470, `today`:471, `tm`:472, `dayDiff`:473, `fmtD`:474, `dur`:475, `weekStart`:476, `hit`:478, `DSHORT`:479, `weekOrder`:480, `repDays`:481, `repLabel`:482, `isDone`:483, `byTime`:484, `taskEnd`:486, `occurrence`:487, `taskDay`:498, `occ`:499, `later`:500, `missed`:501, `toggle`:502, `placeOf`:505, `hav`:506, `est`:507, `taskAt`:508, `journeyContext`:509, `busPlan`:515, `originFor`:519, `goSheet`:522, `selected`:524, `setT`:527, `draw`:540, `draw0`:546, `travFor`:585, `fromTxt`:586, `autoTrav`:590, `geoBias`:592, `shortAddr`:593, `kmTxt`:596, `geoSearch`:597, `geoRev`:600, `resRow`:601, `mapPick`:604, `close`:608, `look`:609, `sampleN`:617, `footPts`:618, `busPts`:620, `walkMap`:623, `close`:627, `draw`:634, `placeEdit`:647, `placePopup`:656, `expMin`:685, `showLeg`:686, `legPlan`:687, `legIssues`:695, `fixDay`:696, `fmt`:700, `legIssue`:701, `one`:702, `legHtml`:710, `dayList`:713, `placesSheet`:716, `pSync`:717, `pdraw`:718, `pGate`:730, `pNext`:731, `pSearch`:732, `pLoc`:734, `pPick`:735, `pSave`:736, `delPlace`:738, `hm`:740, `hh`:741, `WIN`:742, `busy`:743, `merge`:744, `gaps`:745, `gFrom`:746, `stats`:747, `freeInfo`:748, `heroNext`:749, `freeLine`:761, `hero`:762, `nowNext`:763, `bar`:767, `suggest`:771, `warn`:774, `applyMove`:776, `fit`:777, `guess`:784, `parse`:785, `cut`:787, `askNormalize`:805, `askTimeText`:806, `askValidTime`:807, `askValidDate`:808, `askDayRaw`:810, `askClock`:811, `maskAssistantQuotes`:819, `splitAssistantText`:821, `askMinutes`:837, `relativeAssistantAdd`:844, `reminderClockAnswer`:890, `localReminder`:896, `localPastActivity`:936, `localAssistant`:944, `assistantContext`:1028, `askModel`:1039, `bytes`:1041, `assistantTargets`:1052, `rememberAssistantUndo`:1062, `undoAssistant`:1066, `applyAssistant`:1082, `clear`:1149, `assistantSheet`:1219, `draw`:1223, `update`:1232, `repeat`:1245, `apply`:1250, `submit`:1256, `stop`:1283, `record`:1284, `applyLang`:1364, `row`:1366, `list`:1377, `setLay`:1381, `draw`:1384, `calScroll`:1397, `calView`:1398, `taskAppearance`:1416, `setDaySpan`:1448, `nowMinutesAt`:1455, `scheduleDay`:1456, `byStart`:1473, `travel`:1488, `findSlot`:1501, `dayEdit`:1534, `sortSchedule`:1543, `quickUpdate`:1544, `quickTaskEditor`:1564, `retimeSheet`:1598, `reviewWeekStart`:1636, `weekReview`:1637, `write`:1651, `dayControls`:1670, `view`:1675, `render`:1692, `go`:1695, `openSh`:1703, `openPop`:1704, `closePop`:1705, `gate`:1707, `closeSh`:1709, `segPlace`:1710, `catHtml`:1715, `catList`:1717, `areaOf`:1718, `areaTint`:1719, `guessArea`:1720, `legacyLook`:1721, `taskColor`:1722, `taskPhoto`:1723, `taskLook`:1724, `migrateTaskLooks`:1729, `iconOf`:1730, `iconTxt`:1731, `taskTint`:1733, `remL`:1735, `graphemes`:1738, `libPopup`:1741, `close`:1742, `draw`:1748, `chipRow`:1764, `vlist`:1765, `recent`:1766, `fitRows`:1767, `vsFade`:1770, `hsFade`:1771, `catPopup`:1781, `askDelCat`:1810, `delCat`:1815, `focusSheet`:1818, `edit`:1828, `grp`:1831, `detail`:1925, `extra`:1926, `extras`:1927, `stepList`:1929, `draw`:1931, `info`:1975, `segH`:1977, `notifState`:1978, `settings`:1979, `obDefDays`:2034, `catOk`:2035, `onboard`:2036, `obClose`:2042, `obGo`:2044, `obBack`:2045, `obNext`:2046, `obPlaceHtml`:2051, `obDays`:2058, `obHours`:2059, `obPreview`:2060, `obDraw`:2063, `nextBtn`:2065, `obSearch`:2091, `obSetPlace`:2092, `obFinish`:2123, `placeFor`:2124, `mk`:2128, `locationOpt`:2136, `stopWatch`:2137, `nextTimedTask`:2138, `samePlaceNext`:2142, `leftCheck`:2147, `positionValue`:2167, `startWatch`:2168, `initLocation`:2174, `cloudDirty`:2184, `backupState`:2185, `cloudBackup`:2186, `cloudLine`:2188, `cloudOn`:2189, `cloudRestore`:2190, `keySheet`:2192, `restoreSheet`:2193, `u8`:2195, `pushSub`:2196, `pushSync`:2198, `pushOff`:2203, `notify`:2206, `needsFinAsk`:2211, `finAlerts`:2216, `finDone`:2218, `finAsk`:2219, `hide`:2221, `finPending`:2223, `alertsAhead`:2225, `finCheck`:2229, `finOpen`:2230, `due`:2235, `isoTz`:2243, `qs`:2244, `api`:2245, `pick`:2246, `getLoc`:2248, `stopsFor`:2258, `cityOf`:2262, `serviceDay`:2265, `stopCatalog`:2267, `request`:2269, `stopsNear`:2296, `nearest`:2305, `destOf`:2310, `schedFor`:2311, `liveNear`:2314, `hhmm`:2320, `findTrips`:2322, `searchTrips`:2332, `query`:2339, `nearBuses`:2373, `choose`:2392, `refreshPlannedBus`:2424, `now0`:2446, `cdTxt`:2448, `cdHtml`:2451, `cdTick`:2452, `lva`:2459, `marqPass`:2460, `lvs`:2463, `setTl`:2466, `tlAuto`:2467, `wkc`:2472, `tripLiveStatus`:2473, `cdIn`:2481, `tripTop`:2484, `tripRow`:2485, `tripDisruption`:2488, `longLate`:2500, `updateTripHistory`:2501, `sizeTripHistory`:2505, `tripBlock`:2529, `buildRows`:2556, `nextTrip`:2564, `busLoad`:2565, `tripP`:2567, `nearP`:2570, `busFrom`:2576, `busView`:2577, `busRow`:2579, `busDraw`:2580, `citySheet`:2592, `busDebug`:2593
 
+## connect/core.js (219 lines, 61 symbols)
+
+`L`:5, `T`:6, `esc`:7, `uid`:8, `now`:9, `loc`:10, `fmtD`:11, `fmtT`:12, `fmtDT`:13, `clone`:14, `save`:25, `flush`:26, `defCfg`:29, `defProf`:33, `boot`:34, `switchProf`:42, `profMeta`:43, `allQ`:46, `qById`:47, `optsOf`:48, `optSnap`:49, `catLabel`:50, `fillT`:51, `cur`:52, `isDone`:54, `actLabels`:55, `latestActs`:58, `factsOf`:59, `has`:73, `cond`:80, `keysOf`:81, `touches`:82, `levelEst`:85, `openSes`:95, `sesById`:96, `newSession`:97, `answeredCount`:98, `rank`:101, `pickNext`:133, `tops`:134, `mkAct`:136, `commit`:142, `loadDraft`:148, `hasAns`:149, `profileItems`:152, `sessionStats`:172, `summaryText`:173, `csvCell`:182, `exportCSV`:183, `exportJSON`:188, `importJSON`:189, `download`:195, `factLabel`:198, `rankLessons`:199, `buildPlan`:203, `planText`:208, `brandItems`:211, `imgOf`:212, `fileToAsset`:213, `hashPin`:217, `say`:218
+
+## connect/ui1.js (268 lines, 45 symbols)
+
+`$`:5, `hash`:6, `initials`:7, `topicOf`:8, `fx`:9, `pill`:10, `applyEnv`:13, `go`:19, `render`:20, `post`:24, `guard`:25, `seg`:28, `fixSegs`:30, `fade`:34, `fadeAll`:38, `sheet`:43, `closeSheet`:48, `shb`:49, `toast`:51, `PRESETS`:56, `modeLabel`:58, `gateText`:84, `qCtx`:85, `MODES`:86, `modesFor`:87, `perPage`:88, `qHead`:99, `qBar`:103, `qBody`:107, `tile`:119, `trayHTML`:128, `typeBody`:129, `boardBody`:130, `demoBody`:136, `paintSel`:137, `paintBar`:144, `repaintBody`:145, `gateFail`:158, `finalize`:159, `endSes`:171, `qsSheet`:220, `shb2`:231, `modeRef`:232, `refreshMode`:240, `pinSheet`:263
+
+## connect/ui2.js (269 lines, 27 symbols)
+
+`back`:4, `hdr`:6, `chView`:9, `chBar`:14, `chBody`:15, `repaintCh`:24, `setStatus`:25, `resCard`:26, `pickBody`:29, `expandProg`:48, `gridBody`:49, `jumpSim`:72, `physBody`:79, `secName`:93, `actById`:103, `actText`:125, `actAns`:126, `sesHay`:127, `histList`:132, `lessonCard`:173, `planEdit`:177, `grp`:200, `row`:201, `tg`:202, `sgm`:203, `setCfg`:221, `iset`:264
+
+## connect/bank1.js (178 lines, 3 symbols)
+
+`P`:5, `ic`:108, `O`:111
+
+## connect/bank2.js (139 lines, 1 symbols)
+
+`Q`:9
+
+## connect/chal.js (186 lines, 9 symbols)
+
+`rng`:5, `ri`:6, `pk`:7, `shuf`:8, `C`:10, `boardHtml`:13, `walk`:29, `traceGen`:48, `LSN`:157
+
+## connect/main.js (16 lines, 0 symbols)
+
+_none_
+
+## connect/sw.js (9 lines, 0 symbols)
+
+_none_
+
 ## sync_api.js (241 lines, 19 symbols)
 
 `JS`:5, `sha`:6, `kvGet`:7, `kvPut`:8, `readBody`:9, `agorot`:17, `enqueue`:22, `hashKey`:29, `bearer`:30, `scoped`:31, `resolve`:33, `verifyGoogle`:40, `googleLogin`:49, `finishLogin`:58, `emailOn`:83, `sendCode`:84, `emailLogin`:93, `syncApi`:117, `syncCore`:138
