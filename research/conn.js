@@ -237,6 +237,21 @@ async function importFiles(files, pid) {
 }
 async function importText(pid, tx) { tx = String(tx || '').trim(); if (!tx) return null; if (isUrl(tx)) return addLink(pid, tx); const urls = tx.match(/https?:\/\/\S+/g); if (urls && urls.length === 1 && tx.length < urls[0].length + 200) return addLink(pid, urls[0], { text: tx.replace(urls[0], '').trim() }); return newItem(pid, { type: cfg('defaultCategory', { pid }), title: tx.split('\n')[0].slice(0, 80), text: tx }) }
 
+/* ---------- one-tap "Save ad": a bookmark button that runs on the Meta Ads Library page and hands the ad to Research ---------- */
+async function saveAd(o) { // o: {url, adId, title, text}; instant (no page fetch), and never saves the same ad twice
+  const p = activeP() || await newProject(t('New project')); let id = o.adId || ''; try { id = id || new URL(o.url).searchParams.get('id') || '' } catch (e) { }
+  const dup = S.items.find(i => i.pid === p.id && ((i.url && i.url === o.url) || (id && i.adId === id)));
+  if (dup) return { item: dup, dup: true, p };
+  const rule = siteRule(o.url), generic = !o.title || /^(meta )?ad library|^facebook$/i.test(o.title.trim());
+  const it = await newItem(p.id, { type: rule?.cat || 'ad', title: generic ? 'Meta ad ' + (id || hostOf(o.url)) : o.title.slice(0, 120), text: (o.text || '').slice(0, 2000), url: o.url, adId: id, tags: [...new Set([...splitTags(cfg('defaultTags', { pid: p.id })), ...splitTags(rule?.tags)])] });
+  return { item: it, dup: false, p };
+}
+function bookmarklet() { // runs on the ad page itself, so it can read what you see; opens Research with the result
+  const app = APP_URL();
+  const f = function () { var u = location.href, m = function (n) { var e = document.querySelector('meta[property="' + n + '"]'); return e ? e.content : '' }, id = (u.match(/[?&]id=(\d+)/) || [])[1] || '', s = String(getSelection()).trim(), a = encodeURIComponent; window.open('__APP__?save=ad&url=' + a(u) + (id ? '&adid=' + id : '') + '&title=' + a(m('og:title') || document.title) + '&text=' + a(s || m('og:description') || ''), '_blank') };
+  return 'javascript:(' + f.toString().replace('__APP__', app).replace(/\s+/g, ' ') + ')()';
+}
+
 /* ---------- automations: run only while the app is open; never pretend otherwise ---------- */
 const WHEN = { evening: 'Every evening (after 18:00)', weekly: 'Every week', complete: 'A project is completed', ready: 'A finding is marked ready' };
 const logRun = (r, ok, msg) => { S.integ.log.unshift({ t: Date.now(), rule: r.name || r.when, ok, msg }); S.integ.log = S.integ.log.slice(0, 30); saveMeta('integ', S.integ) };

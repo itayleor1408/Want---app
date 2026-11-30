@@ -213,6 +213,17 @@ module.exports = async browser => {
     const sc = await ev(p, async () => { const n = S.items.length; history.replaceState(null, '', location.pathname + '?add=' + encodeURIComponent('https://shortcut.test/page') + '&type=idea'); await handleParams(); const it = S.items[S.items.length - 1]; return { added: S.items.length === n + 1, url: it.url, type: it.type, clean: location.search === '' } });
     ok(L('a Shortcut link (?add=URL&type=idea) adds a finding to the active project'), sc.added && sc.url === 'https://shortcut.test/page' && sc.type === 'idea' && sc.clean, JSON.stringify(sc));
 
+    // ---------- one-tap Save ad
+    const sa = await ev(p, async pid => {
+      S.active = pid; const n0 = S.items.length, t0 = Date.now(), u = 'https://www.facebook.com/ads/library/?id=424242';
+      history.replaceState(null, '', location.pathname + '?save=ad&url=' + encodeURIComponent(u) + '&adid=424242&title=' + encodeURIComponent('Ad Library') + '&text=' + encodeURIComponent('Selected hook text')); await handleParams(); const ms = Date.now() - t0; const a = S.items[S.items.length - 1];
+      history.replaceState(null, '', location.pathname + '?save=ad&url=' + encodeURIComponent(u)); await handleParams(); const toastTxt = document.querySelector('.toast')?.textContent || '', n2 = S.items.length === n0 + 1;
+      const code = bookmarklet(); let parses = true; try { new Function(code.replace(/^javascript:/, '')) } catch (e) { parses = false }
+      return { added: S.items.length === n0 + 1, noDup: n2, type: a.type, adId: a.adId, tags: a.tags.join(), title: a.title, text: a.text, ms, dupToast: toastTxt, code: code.slice(0, 11), parses, hasApp: code.includes(APP_URL()), view: S.view.n };
+    }, pid);
+    ok(L('Save ad files the ad as an Advertisement with its Ad ID, tag and note, instantly'), sa.added && sa.type === 'ad' && sa.adId === '424242' && sa.tags.includes('meta-ads') && sa.text === 'Selected hook text' && sa.title === 'Meta ad 424242' && sa.ms < 1500, JSON.stringify(sa));
+    ok(L('saving the same ad twice does not create a duplicate'), sa.noDup && /424242|Meta ad|\u05db\u05d1\u05e8|Already/.test(sa.dupToast), sa.dupToast);
+    ok(L('the Save ad bookmark code is valid JavaScript and points at this app'), sa.code === 'javascript:' && sa.parses && sa.hasApp);
     // ---------- automations
     const au = await ev(p, () => {
       const d = new Date(2026, 5, 10, 19, 0).getTime(), e = new Date(2026, 5, 10, 17, 0).getTime(); S.rules = [{ id: 'r1', on: true, when: 'evening', then: 'backup', last: 0 }, { id: 'r2', on: true, when: 'weekly', then: 'p_edit', last: d - 2 * 864e5 }, { id: 'r3', on: false, when: 'evening', then: 'backup', last: 0 }];
