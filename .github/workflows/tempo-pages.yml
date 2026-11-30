@@ -2,7 +2,7 @@ name: Deploy Tempo and Connect to GitHub Pages
 on:
   push:
     branches: [main]
-    paths: ['tempo/**', 'connect/**']
+    paths: ['tempo/**', 'connect/**', 'research/**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,10 +22,11 @@ jobs:
       - name: Assemble the site (Tempo at the root, Connect under /connect/) and stamp the version
         run: |
           B="${GITHUB_SHA::7} · $(TZ=Asia/Jerusalem date '+%d.%m.%Y %H:%M')"
-          mkdir -p _site/connect
+          mkdir -p _site/connect _site/research
           cp -r tempo/. _site/
           cp -r connect/. _site/connect/
-          sed -i "s|__BUILD__|$B|g" _site/index.html _site/sw.js _site/connect/core.js _site/connect/sw.js
+          cp -r research/. _site/research/
+          sed -i "s|__BUILD__|$B|g" _site/index.html _site/sw.js _site/connect/core.js _site/connect/sw.js _site/research/sw.js
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

@@ -56,3 +56,18 @@ Content (questions, options, challenges, lessons) is data in `bank1.js`, `bank2.
 Pictures of games and programs come from the picture manager (Settings, Pictures); until uploaded the tile shows a marked placeholder.
 
 Sizes: `want3.html` ~1.0k lines, `tempo/index.html` ~2.0k, `connect/*.js` ~3.2k, `sync_api.js` ~240, `extract.js` ~190, `tempo_api.js` ~85.
+
+```mermaid
+flowchart LR
+  subgraph Research
+    RC[research/core.js<br/>language, IndexedDB, settings engine<br/>layers: default, everywhere, profile, device, website, project] --> RF
+    RF[fmt.js<br/>document model, HTML, Markdown, DOCX, ZIP,<br/>CSV, EDL markers, open archive] --> RN
+    RN[conn.js<br/>destinations, export engine, Google Drive/Docs/Sheets,<br/>WebDAV, Shortcuts, import, presets, automations] --> U1
+    U1[ui1.js<br/>home, project, finding, capture, Share menu, file icons] --> U2
+    U2[ui2.js<br/>settings, list editors, Connections, presets, automations] --> RM[main.js<br/>events, paste, drop, Shortcut links]
+  end
+  RM -->|push to main, /research/| GP3[GitHub Pages]
+  RN -.->|optional, drive.file scope, token in memory| GG[(Google Drive)]
+```
+
+Research is local-first: every integration is optional and the app needs no account. Google Docs and Sheets are made by uploading a DOCX or CSV to Drive with conversion (one narrow permission, no Docs API). Notion, Adobe, Frame.io, Figma and Slack have no browser-safe API, so they get import files (Notion ZIP, EDL, CSV, moodboard). Format: `docs/research-format.md`.
