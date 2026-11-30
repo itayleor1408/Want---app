@@ -56,7 +56,7 @@ async function hydrate() { for (const e of $$('[data-m]')) { const m = await med
 function render() {
   applyEnv(); const v = S.view; let h = '';
   h = v.n === 'home' ? homeV() : v.n === 'project' ? projectV() : v.n === 'settings' ? settingsV() : connV();
-  $('#app').innerHTML = `<main class="va">${h}</main>` + nav(); segFix(); fadeAll(); hydrate();
+  $('#app').innerHTML = `<main class="va">${h}</main>` + nav(); segFix(); fadeAll(); hydrate(); if (typeof svcPaint === 'function') svcPaint();
 }
 const monday = () => Date.now() - 7 * 864e5;
 const proW = p => itemsOf(p.id).length;
@@ -80,7 +80,7 @@ const stars = n => n ? `<span class="stars" aria-label="${n}">${'★'.repeat(n)}
 function itemRow(i, k = 0, sel) {
   const c = catOf(i.type), th = i.media.find(id => true), isImg = i.media.length && true;
   const thumb = isImg ? `<div class="th" data-m="${i.media[0]}">${''}</div>` : i.thumb ? `<div class="th" style="background-image:url('${esc(i.thumb)}')"></div>` : `<div class="th">${ic(({ ad: 'play', shot: 'image', audio: 'mic', idea: 'idea', source: 'link', action: 'check', conclusion: 'flag' })[i.type] || 'note', 22)}</div>`;
-  return `<button class="it ${sel ? 'sel' : ''}" data-a="item" data-id="${i.id}" style="animation-delay:${Math.min(k, 6) * .03}s">${thumb}<span class="tt"><b>${esc(i.title || hostOf(i.url) || catName(c))}</b><span class="sub">${esc(catName(c))}${i.ts != null ? ' · <span class="ts">' + fmtT(i.ts) + '</span>' : ''}${i.priv ? ' · ' + t('Private') : ''}${i.ready ? ' · ✓' : ''}</span></span>${cfg('ratings', { pid: i.pid }) ? stars(i.rating) : ''}</button>`;
+  return `<button class="it ${sel ? 'sel' : ''}" data-a="item" data-id="${i.id}" style="animation-delay:${Math.min(k, 6) * .03}s">${thumb}<span class="tt"><b>${esc(titleOf(i) || catName(c))}</b><span class="sub">${esc(catName(c))}${i.ts != null ? ' · <span class="ts">' + fmtT(i.ts) + '</span>' : ''}${i.since ? ' · ' + Math.max(0, Math.round((Date.now() - i.since) / 864e5)) + ' ' + t('days') : ''}${i.priv ? ' · ' + t('Private') : ''}${i.ready ? ' · ✓' : ''}</span></span>${cfg('ratings', { pid: i.pid }) ? stars(i.rating) : ''}</button>`;
 }
 function projectV() {
   const v = S.view, p = proj(v.pid); if (!p) return (S.view = { n: 'home' }, homeV());
@@ -126,7 +126,7 @@ function openItem(id, o = {}) {
   const it = item(id); if (!it) return; CUR = id; const pid = it.pid, rolesAd = () => catOf(it.type).role === 'ads', fields = () => cfg('fields', { pid }), FL = { adv: ['Advertiser', 'adv'], adId: ['Ad ID', 'adId'], dur: ['Duration', 'dur'], hook: ['Hook', 'hook'], cta: ['CTA', 'cta'], offer: ['Offer', 'offer'], format: ['Format', 'format'], style: ['Editing style', 'style'] };
   const trio = `<div class="trio"><button class="ib" data-del aria-label="${t('Delete')}">${ic('trash')}</button><button class="ib" data-sh aria-label="${t('Share or export')}">${ic('share')}</button><button class="ib p" data-done aria-label="${t('Done')}">${ic('check')}</button></div>`;
   const body = () => `<div class="hrow hs" role="tablist">${cats().sort((a, b) => (b.id === it.type) - (a.id === it.type)).map(c => `<button class="pill ${c.id === it.type ? 'on' : ''}" data-c="${c.id}">${esc(catName(c))}</button>`).join('')}</div>
-  <input class="f" data-f="title" value="${esc(it.title)}" placeholder="${t('Title')}" aria-label="${t('Title')}"><textarea class="f" data-f="text" placeholder="${t('Notes')}" aria-label="${t('Notes')}">${esc(it.text)}</textarea>
+  <input class="f" data-f="title" value="${esc(it.title)}" placeholder="${t('Title')}" aria-label="${t('Title')}"><div class="nb"><textarea class="f" data-f="text" placeholder="${t('Notes')}" aria-label="${t('Notes')}">${esc(it.text)}</textarea>${SR ? `<button class="mic" data-mic aria-label="${t('Dictate')}" aria-pressed="false">${ic('mic', 20)}</button>` : ''}</div>
   <input class="f" data-f="url" inputmode="url" value="${esc(it.url)}" placeholder="https://" aria-label="${t('Source link')}">
   ${it.url ? `<div style="display:flex;gap:10px;align-items:center;margin:-2px 0 10px"><input class="f" style="margin:0;max-width:130px" data-f="ts" value="${it.ts != null ? fmtT(it.ts) : ''}" placeholder="0:00" inputmode="numeric" aria-label="${t('Timestamp')}"><a class="pill" href="${esc(it.url)}" target="_blank" rel="noopener">${ic('open', 16)}${esc(hostOf(it.url))}</a></div>` : ''}
   <div class="gl" style="margin-top:6px">${t('Attachments')}</div><div class="hrow hs" id="att">${it.media.map(m => `<div class="th" style="width:64px;height:64px" data-m="${m}" data-nm="1"></div>`).join('')}<button class="pill" data-addf>${ic('plus', 16)}${t('Files')}</button>${googleOn() && S.dev.gKey ? `<button class="pill" data-drv>${ic('cloud', 16)}Drive</button>` : ''}</div>
@@ -151,6 +151,7 @@ function openItem(id, o = {}) {
     else if (b.dataset.st) { it.status = b.dataset.v; await saveItem(it); $$('[data-st]', R).forEach(x => x.classList.toggle('on', x === b)); segFix(R) }
     else if (b.dataset.pv !== undefined) { it.priv = !it.priv; b.classList.toggle('on', it.priv); b.setAttribute('aria-checked', it.priv); await saveItem(it) }
     else if (b.dataset.rd !== undefined) { it.ready = !it.ready; b.classList.toggle('on', it.ready); b.setAttribute('aria-checked', it.ready); await saveItem(it); if (it.ready) fireEvent('ready', { pid, items: [it] }) }
+    else if (b.dataset.mic !== undefined) dictate(b, $('[data-f=text]', R))
     else if (b.dataset.addf !== undefined) pickFiles(async fs => { const m = []; for (const f of fs) m.push((await addMedia(pid, f, f.name)).id); it.media.push(...m); await saveItem(it); redo() }, 'image/*,audio/*,video/*,application/pdf,.docx,.md,.txt')
     else if (b.dataset.drv !== undefined) guard(async () => { const d = await drivePick(); if (d.length) { it.url = it.url || d[0].url; it.driveId = d[0].id; await saveItem(it); redo(); toast('Link added') } })
     else if (b.dataset.sh !== undefined) openShare({ scope: 'items', pid, items: [it], anchor: b })
@@ -159,6 +160,14 @@ function openItem(id, o = {}) {
   });
   hydrate(); if (o.focus) setTimeout(() => $(`[data-f=${o.focus}]`, R)?.focus(), 420);
 }
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+function dictate(btn, ta) { // one tap to talk, one tap to stop. The browser's own speech service does the typing.
+  if (btn._rec) { btn._rec.stop(); return }
+  const r = new SR(); r.lang = LANG === 'he' ? 'he-IL' : 'en-US'; r.continuous = true; r.interimResults = false;
+  r.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) { ta.value = (ta.value && !/\s$/.test(ta.value) ? ta.value + ' ' : ta.value) + e.results[i][0].transcript.trim(); ta.dispatchEvent(new Event('input', { bubbles: true })) } };
+  r.onend = () => { btn.classList.remove('rec'); btn.setAttribute('aria-pressed', 'false'); btn._rec = null }; r.onerror = () => toast('Microphone not available');
+  btn.classList.add('rec'); btn.setAttribute('aria-pressed', 'true'); btn._rec = r; try { r.start() } catch (e) { btn._rec = null }
+}
 function pickFiles(cb, accept = '*/*') { const i = el('input'); i.type = 'file'; i.multiple = true; i.accept = accept; i.style.display = 'none'; document.body.append(i); i.onchange = () => { cb([...i.files]); i.remove() }; i.click() }
 
 /* ---------- capture: every way in ---------- */
@@ -166,7 +175,7 @@ const needProj = () => { const p = S.view.n === 'project' ? proj(S.view.pid) : a
 async function captured(it) { if (S.view.n !== 'project' && it) { S.view = { n: 'project', pid: it.pid } } render(); if (it) openItem(it.id) }
 ACT.add = async e => {
   const p = needProj(); if (!p) return ACT.newproj(); const k = e.dataset.v;
-  if (k === 'note' || k === 'idea') { const it = await newItem(p.id, { type: k === 'idea' ? 'idea' : cfg('defaultCategory', { pid: p.id }) }); render(); openItem(it.id, { focus: 'title' }) }
+  if (k === 'note' || k === 'idea') { const it = await newItem(p.id, { type: k === 'idea' ? 'idea' : cfg('defaultCategory', { pid: p.id }) }); render(); openItem(it.id, { focus: 'text' }) }
   else if (k === 'link') linkSheet(p)
   else if (k === 'photo') pickFiles(async fs => { const r = await importFiles(fs, p.id); render(); toast(t('Added') + ' ' + r.n) }, 'image/*,video/*')
   else if (k === 'voice') recordSheet(p)

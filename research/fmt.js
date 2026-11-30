@@ -50,7 +50,7 @@ async function buildModel(pid, o = {}) {
   for (const i of its) { const r = C.find(c => c.id === i.type)?.role || 'notes'; (byRole[r] = byRole[r] || []).push(i) }
   async function pics(i) { const out = []; if (!shots) return out; for (const id of i.media) { if (imgs[id] === undefined) { const m = await mediaOf(id); imgs[id] = m && /^image\//.test(m.type) ? await scaleImg(m.blob, imgMax) : null; if (imgs[id]) imgs[id].id = id } if (imgs[id]) out.push(imgs[id]) } return out }
   const link = i => o.links !== 0 ? i.url : '';
-  const obs = async i => ({ k: 'obs', title: i.title || hostOf(i.url) || catName(catOf(i.type)), href: link(i), ts: o.ts !== 0 && i.ts != null ? i.ts : null, imgs: await pics(i), facts: itemFacts(i), text: i.text, tags: i.tags });
+  const obs = async i => ({ k: 'obs', title: titleOf(i) || catName(catOf(i.type)), href: link(i), ts: o.ts !== 0 && i.ts != null ? i.ts : null, imgs: await pics(i), facts: itemFacts(i), text: i.text, tags: i.tags });
   const secs = [];
   for (const r of roles) {
     if (r === 'conclusions' && o.concl === 0) continue; const L = byRole[r] || [], bl = [], title = t(ROLE_NAME[r]);

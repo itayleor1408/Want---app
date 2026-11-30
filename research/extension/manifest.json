@@ -31,6 +31,7 @@
         "https://facebook.com/ads/library/*"
       ],
       "js": [
+        "editor.js",
         "content-meta.js"
       ],
       "run_at": "document_idle"
@@ -42,6 +43,12 @@
         "default": "Alt+S"
       },
       "description": "Save this page (or the selected text) to Research"
+    },
+    "capture-draw": {
+      "suggested_key": {
+        "default": "Alt+Shift+S"
+      },
+      "description": "Capture this page and draw on it"
     }
   },
   "externally_connectable": {

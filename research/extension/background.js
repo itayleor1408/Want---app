@@ -26,6 +26,14 @@ async function saveTab(tab, extra = {}) { // the current page, its selected text
   const url = extra.url || tab.url, id = adIdOf(url);
   return save({ url, adId: /facebook\.com\/ads\/library/.test(url) ? id : '', title: tab.title || '', text: extra.text ?? sel, note: '', shot: s, page: tab.url });
 }
+const PREFS = { tools: ['pen', 'highlighter', 'arrow', 'box'], colors: ['#ff3b30', '#ffcc00', '#13a068', '#ffffff'], size: 4, card: ['rate', 'tags', 'moment', 'draw'], tags: 'hook, cta, offer, ugc, strong open', appUrl: '' };
+const getPrefs = async () => Object.assign({}, PREFS, (await chrome.storage.local.get({ prefs: {} })).prefs, await chrome.storage.local.get({ tags: PREFS.tags, appUrl: '' }));
+async function captureDraw(tab) { // a screenshot of the visible page, drawn on in place, then saved
+  const s = await shot(tab); await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['editor.js'] });
+  const [{ result }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: (src, p) => window.__researchEditor(src, p), args: [s, await getPrefs()] });
+  if (!result) return { cancelled: true }; const url = tab.url, id = adIdOf(url);
+  return save({ url, adId: /facebook\.com\/ads\/library/.test(url) ? id : '', title: tab.title || '', text: '', note: '', shot: result.drawn ? '' : s, drawn: result.drawn || '', page: tab.url });
+}
 async function flash(ok) { chrome.action.setBadgeText({ text: ok ? '✓' : '!' }); setTimeout(async () => write(await read()), 1400) }
 
 chrome.runtime.onMessage.addListener((m, sender, reply) => {
@@ -36,7 +44,8 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
     if (m.op === 'ack') return ack(m.ids || []);
     if (m.op === 'img') { try { return { shot: await fetchImg(m.url) } } catch (e) { return { shot: '' } } }
     if (m.op === 'saveTab') { const [tab] = await chrome.tabs.query({ active: true, currentWindow: true }); const r = await saveTab(tab); flash(true); return r }
-    if (m.op === 'options') return chrome.storage.local.get({ tags: 'hook, cta, offer, ugc, strong open', appUrl: '' });
+    if (m.op === 'options') return getPrefs();
+    if (m.op === 'captureDraw') { const [tab] = await chrome.tabs.query({ active: true, currentWindow: true }); const r = await captureDraw(tab); if (!r.cancelled) flash(true); return r }
   })().then(reply, e => reply({ error: String(e) })); return true;
 });
 // Research (the web app) asks for the inbox. Only the pages listed in manifest.json can reach this.
@@ -48,7 +57,7 @@ chrome.runtime.onMessageExternal.addListener((m, sender, reply) => {
     if (m.op === 'appUrl') { if (m.url) await chrome.storage.local.set({ appUrl: m.url }); return { ok: true } }
   })().then(reply, e => reply({ error: String(e) })); return true;
 });
-chrome.commands.onCommand.addListener(async cmd => { if (cmd !== 'save-page') return; const [tab] = await chrome.tabs.query({ active: true, currentWindow: true }); if (tab) { await saveTab(tab); flash(true) } });
-chrome.runtime.onInstalled.addListener(async () => { chrome.contextMenus.create({ id: 'save', title: 'Save to Research', contexts: ['page', 'selection', 'link', 'image'] }); write(await read()) });
+chrome.commands.onCommand.addListener(async cmd => { const [tab] = await chrome.tabs.query({ active: true, currentWindow: true }); if (!tab) return; if (cmd === 'save-page') { await saveTab(tab); flash(true) } if (cmd === 'capture-draw') { const r = await captureDraw(tab); if (!r.cancelled) flash(true) } });
+chrome.runtime.onInstalled.addListener(async () => { chrome.contextMenus.create({ id: 'save', title: 'Save to Research', contexts: ['page', 'selection', 'link', 'image'] }); chrome.contextMenus.create({ id: 'draw', title: 'Capture and draw', contexts: ['page'] }); write(await read()) });
 chrome.runtime.onStartup.addListener(async () => write(await read()));
-chrome.contextMenus.onClicked.addListener(async (info, tab) => { await saveTab(tab, { url: info.linkUrl || info.srcUrl || info.pageUrl, text: info.selectionText || '' }); flash(true) });
+chrome.contextMenus.onClicked.addListener(async (info, tab) => { if (info.menuItemId === 'draw') { const r = await captureDraw(tab); if (!r.cancelled) flash(true); return } await saveTab(tab, { url: info.linkUrl || info.srcUrl || info.pageUrl, text: info.selectionText || '' }); flash(true) });
