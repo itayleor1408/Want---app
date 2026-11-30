@@ -43,29 +43,29 @@ _none_
 
 _none_
 
-## research/core.js (157 lines, 41 symbols)
+## research/core.js (185 lines, 42 symbols)
 
-`$`:2, `esc`:3, `uid`:4, `hostOf`:5, `fmtT`:6, `parseT`:7, `slug`:9, `sha`:10, `blobBuf`:11, `t`:39, `saveMeta`:51, `devSave`:52, `loadAll`:53, `proj`:59, `itemsOf`:60, `newProject`:61, `saveProject`:62, `newItem`:63, `saveItem`:64, `delItem`:65, `delProject`:66, `splitTags`:67, `mediaOf`:69, `mediaURL`:70, `addMedia`:71, `tpl`:88, `cats`:89, `catName`:90, `catOf`:91, `defaultPresets`:92, `LAYERS`:136, `cfg`:137, `layerObj`:138, `persistLayer`:139, `setCfg`:140, `resetCfg`:141, `resetScope`:142, `setIn`:143, `exportCfg`:144, `importCfg`:145, `applyEnv`:150
+`$`:2, `esc`:3, `uid`:4, `hostOf`:5, `fmtT`:6, `parseT`:7, `slug`:9, `sha`:10, `blobBuf`:11, `t`:66, `saveMeta`:78, `devSave`:79, `loadAll`:80, `proj`:86, `itemsOf`:87, `newProject`:88, `saveProject`:89, `newItem`:90, `saveItem`:91, `delItem`:92, `delProject`:93, `titleOf`:94, `splitTags`:95, `mediaOf`:97, `mediaURL`:98, `addMedia`:99, `tpl`:116, `cats`:117, `catName`:118, `catOf`:119, `defaultPresets`:120, `LAYERS`:164, `cfg`:165, `layerObj`:166, `persistLayer`:167, `setCfg`:168, `resetCfg`:169, `resetScope`:170, `setIn`:171, `exportCfg`:172, `importCfg`:173, `applyEnv`:178
 
 ## research/fmt.js (178 lines, 29 symbols)
 
 `u8`:3, `CRC`:6, `crc32`:7, `zipFiles`:8, `unzip`:21, `scaleImg`:34, `itemFacts`:43, `withTime`:44, `buildModel`:45, `imgName`:69, `b64`:70, `toHtml`:72, `toMd`:85, `toText`:98, `X`:101, `toDocx`:102, `csvCell`:137, `csvOf`:138, `colVal`:139, `sheetRows`:140, `parseCsv`:141, `rowsToItems`:144, `tc`:145, `edl`:146, `markerRows`:151, `shotRows`:152, `refPackage`:153, `archive`:161, `restoreArchive`:170
 
-## research/conn.js (258 lines, 55 symbols)
+## research/conn.js (321 lines, 62 symbols)
 
-`destLabel`:12, `hasShare`:13, `googleOn`:14, `destState`:15, `noteUse`:19, `togglePin`:20, `deliver`:23, `printHtml`:28, `imageFiles`:29, `itemText`:30, `pack`:31, `nativeShare`:39, `loadScript`:48, `gf`:55, `gj`:61, `driveFolder`:63, `multipart`:73, `driveUpsert`:74, `rootPath`:83, `driveMedia`:84, `driveBackup`:89, `driveExportProject`:95, `linkedUpdate`:102, `convertUpload`:111, `googleDoc`:117, `googleSheet`:118, `driveBackups`:119, `driveRestore`:120, `drivePick`:121, `driveImport`:126, `davHead`:139, `davUrl`:140, `davTest`:141, `davPut`:142, `davBackup`:143, `davRestore`:144, `APP_URL`:147, `runShortcut`:159, `doExport`:163, `presetCtx`:196, `runPreset`:200, `YT`:203, `fetchMeta`:204, `siteRule`:215, `isUrl`:218, `addLink`:219, `docxText`:223, `importFiles`:224, `importText`:238, `logRun`:242, `runRule`:243, `needsGoogle`:251, `dueRules`:252, `fireEvent`:256, `backupDue`:257
+`destLabel`:12, `hasShare`:13, `googleOn`:14, `destState`:15, `noteUse`:19, `togglePin`:20, `deliver`:23, `printHtml`:28, `imageFiles`:29, `itemText`:30, `pack`:31, `nativeShare`:39, `loadScript`:48, `gf`:55, `gj`:61, `driveFolder`:63, `multipart`:73, `driveUpsert`:74, `rootPath`:83, `driveMedia`:84, `driveBackup`:89, `driveExportProject`:95, `linkedUpdate`:102, `convertUpload`:111, `googleDoc`:117, `googleSheet`:118, `driveBackups`:119, `driveRestore`:120, `drivePick`:121, `driveImport`:126, `davHead`:139, `davUrl`:140, `davTest`:141, `davPut`:142, `davBackup`:143, `davRestore`:144, `APP_URL`:147, `runShortcut`:159, `doExport`:163, `presetCtx`:196, `runPreset`:200, `YT`:203, `fetchMeta`:204, `siteRule`:215, `isUrl`:218, `addLink`:219, `docxText`:223, `importFiles`:224, `importText`:238, `saveAd`:241, `bookmarklet`:251, `extBridge`:282, `extCall`:283, `extDirect`:284, `extStatus`:285, `importInbox`:287, `logRun`:305, `runRule`:306, `needsGoogle`:314, `dueRules`:315, `fireEvent`:319, `backupDue`:320
 
-## research/ui1.js (239 lines, 34 symbols)
+## research/ui1.js (248 lines, 35 symbols)
 
-`ic`:13, `el`:14, `fileIcon`:18, `extKind`:23, `fadeOne`:28, `fadeAll`:29, `segFix`:30, `seg`:31, `tog`:32, `sheet`:36, `askConfirm`:46, `toast`:48, `guard`:49, `go`:52, `activeP`:53, `nav`:54, `hydrate`:55, `render`:56, `monday`:61, `proW`:62, `homeV`:63, `banners`:76, `stars`:79, `itemRow`:80, `projectV`:85, `openItem`:125, `pickFiles`:162, `needProj`:165, `captured`:166, `linkSheet`:176, `pasteClip`:182, `recordSheet`:189, `sketchSheet`:197, `openShare`:208
+`ic`:13, `el`:14, `fileIcon`:18, `extKind`:23, `fadeOne`:28, `fadeAll`:29, `segFix`:30, `seg`:31, `tog`:32, `sheet`:36, `askConfirm`:46, `toast`:48, `guard`:49, `go`:52, `activeP`:53, `nav`:54, `hydrate`:55, `render`:56, `monday`:61, `proW`:62, `homeV`:63, `banners`:76, `stars`:79, `itemRow`:80, `projectV`:85, `openItem`:125, `dictate`:164, `pickFiles`:171, `needProj`:174, `captured`:175, `linkSheet`:185, `pasteClip`:191, `recordSheet`:198, `sketchSheet`:206, `openShare`:217
 
-## research/ui2.js (168 lines, 19 symbols)
+## research/ui2.js (201 lines, 27 symbols)
 
-`sctx`:4, `scopeName`:5, `grp`:6, `info`:7, `infoBox`:8, `summary`:9, `settingRow`:10, `settingsV`:23, `redraw`:36, `store`:37, `hostSheet`:54, `listEditor`:66, `catsEditor`:77, `sitesEditor`:91, `stat`:102, `connV`:103, `openPresets`:137, `editPreset`:146, `openAutomations`:158
+`sctx`:4, `scopeName`:5, `grp`:6, `info`:7, `infoBox`:8, `summary`:9, `settingRow`:10, `settingsV`:23, `redraw`:36, `store`:37, `hostSheet`:54, `listEditor`:66, `catsEditor`:77, `sitesEditor`:91, `tipBtn`:103, `tipBox`:104, `svcState`:116, `pillOf`:117, `steps`:118, `sfield`:119, `svcBody`:120, `svcHead`:139, `svcPaint`:141, `connV`:145, `openPresets`:169, `editPreset`:178, `openAutomations`:191
 
-## research/main.js (41 lines, 3 symbols)
+## research/main.js (43 lines, 4 symbols)
 
-`anyProject`:4, `checkBanners`:18, `handleParams`:25
+`anyProject`:4, `checkBanners`:18, `handleParams`:25, `pullInbox`:35
 
 ## sync_api.js (241 lines, 19 symbols)
 

@@ -13,3 +13,7 @@ One-click saving for the Meta Ads Library, with a quick notes card. Saved ads wa
 **What it can access:** the Ads Library pages, Meta's image servers (to fetch the ad's picture), and the tab you save from. Nothing is sent anywhere. Research reads the inbox through `externally_connectable` from `*.github.io`, `*.pages.dev`, `*.workers.dev` and `localhost`; edit `manifest.json` if you host the app elsewhere. The extension ID is fixed by the `key` in the manifest (`jjpejkbjgegicnkfdjfmdmanoninfbkp`) and must match `EXT_ID` in `research/conn.js`.
 
 **Limit:** Meta's page layout is not a public interface. The buttons find ads by the "Library ID" label (English, Hebrew and a few other languages). If Meta changes the page and the buttons disappear, `Alt+S` on an ad's own page (`?id=...`) still saves it.
+
+**Safari (iPhone, iPad, Mac):** see `SAFARI.md`. It needs a Mac and Xcode to build; it has not been tested.
+
+**Phone without the extension:** the Save ad bookmark in Research (Connections) opens a small notes card on the ad you are looking at, with a note, stars and tags, then opens the app with everything.

@@ -44,6 +44,8 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
     if (m.op === 'ack') return ack(m.ids || []);
     if (m.op === 'img') { try { return { shot: await fetchImg(m.url) } } catch (e) { return { shot: '' } } }
     if (m.op === 'saveTab') { const [tab] = await chrome.tabs.query({ active: true, currentWindow: true }); const r = await saveTab(tab); flash(true); return r }
+    if (m.ext && m.op === 'ping') return { ok: true, version: chrome.runtime.getManifest().version, waiting: (await read()).length };
+    if (m.ext && m.op === 'appUrl') { if (m.url) await chrome.storage.local.set({ appUrl: m.url }); return { ok: true } }
     if (m.op === 'options') return getPrefs();
     if (m.op === 'captureDraw') { const [tab] = await chrome.tabs.query({ active: true, currentWindow: true }); const r = await captureDraw(tab); if (!r.cancelled) flash(true); return r }
   })().then(reply, e => reply({ error: String(e) })); return true;

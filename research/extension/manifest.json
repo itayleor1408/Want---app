@@ -35,6 +35,18 @@
         "content-meta.js"
       ],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://*.github.io/*",
+        "https://*.pages.dev/*",
+        "https://*.workers.dev/*",
+        "http://localhost/*"
+      ],
+      "js": [
+        "bridge.js"
+      ],
+      "run_at": "document_start"
     }
   ],
   "commands": {

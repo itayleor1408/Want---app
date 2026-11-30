@@ -238,23 +238,50 @@ async function importFiles(files, pid) {
 async function importText(pid, tx) { tx = String(tx || '').trim(); if (!tx) return null; if (isUrl(tx)) return addLink(pid, tx); const urls = tx.match(/https?:\/\/\S+/g); if (urls && urls.length === 1 && tx.length < urls[0].length + 200) return addLink(pid, urls[0], { text: tx.replace(urls[0], '').trim() }); return newItem(pid, { type: cfg('defaultCategory', { pid }), title: tx.split('\n')[0].slice(0, 80), text: tx }) }
 
 /* ---------- one-tap "Save ad": a bookmark button that runs on the Meta Ads Library page and hands the ad to Research ---------- */
-async function saveAd(o) { // o: {url, adId, title, text}; instant (no page fetch), and never saves the same ad twice
+async function saveAd(o) { // o: {url, adId, title, text, note, rating, tags, adv, since, ts}; instant (no page fetch), and never saves the same ad twice
   const p = activeP() || await newProject(t('New project')); let id = o.adId || ''; try { id = id || new URL(o.url).searchParams.get('id') || '' } catch (e) { }
+  const tags = splitTags(o.tags), rating = Math.max(0, Math.min(5, +o.rating || 0)), since = +o.since || null, ts = o.ts === '' || o.ts == null ? null : +o.ts;
   const dup = S.items.find(i => i.pid === p.id && ((i.url && i.url === o.url) || (id && i.adId === id)));
-  if (dup) return { item: dup, dup: true, p };
-  const rule = siteRule(o.url), generic = !o.title || /^(meta )?ad library|^facebook$/i.test(o.title.trim());
-  const it = await newItem(p.id, { type: rule?.cat || 'ad', title: generic ? 'Meta ad ' + (id || hostOf(o.url)) : o.title.slice(0, 120), text: (o.text || '').slice(0, 2000), url: o.url, adId: id, tags: [...new Set([...splitTags(cfg('defaultTags', { pid: p.id })), ...splitTags(rule?.tags)])] });
+  if (dup) { if (o.note && !(dup.text || '').includes(o.note)) dup.text = (dup.text ? dup.text + '\n\n' : '') + o.note; if (rating) dup.rating = rating; dup.tags = [...new Set([...dup.tags, ...tags])]; if (ts != null) dup.ts = ts; if (since) dup.since = since; await saveItem(dup); return { item: dup, dup: true, p } }
+  const rule = siteRule(o.url), generic = !o.title || /^(meta )?ad library|^facebook$/i.test(o.title.trim()), copy = (o.text || '').slice(0, 2000);
+  const it = await newItem(p.id, { type: rule?.cat || 'ad', title: generic ? 'Meta ad ' + (id || hostOf(o.url)) : o.title.slice(0, 120), text: o.note ? o.note + (copy ? '\n\n— ' + t('Ad copy') + ' —\n' + copy : '') : copy, url: o.url, adId: id, adv: (o.adv || '').slice(0, 80), rating, ts, since, tags: [...new Set([...splitTags(cfg('defaultTags', { pid: p.id })), ...splitTags(rule?.tags), ...tags])] });
   return { item: it, dup: false, p };
 }
-function bookmarklet() { // runs on the ad page itself, so it can read what you see; opens Research with the result
-  const app = APP_URL();
-  const f = function () { var u = location.href, m = function (n) { var e = document.querySelector('meta[property="' + n + '"]'); return e ? e.content : '' }, id = (u.match(/[?&]id=(\d+)/) || [])[1] || '', s = String(getSelection()).trim(), a = encodeURIComponent; window.open('__APP__?save=ad&url=' + a(u) + (id ? '&adid=' + id : '') + '&title=' + a(m('og:title') || document.title) + '&text=' + a(s || m('og:description') || ''), '_blank') };
-  return 'javascript:(' + f.toString().replace('__APP__', app).replace(/\s+/g, ' ') + ')()';
+const BM_TAGS = 'hook, cta, offer, ugc, strong open';
+function bookmarklet() { // runs on the ad page itself: finds the ad in the middle of your screen, shows a small notes card, then opens Research with the result
+  const app = APP_URL(), tags = JSON.stringify(splitTags(S.dev.bmTags || BM_TAGS));
+  const f = function () {
+    var APP = '__APP__', TAGS = __TAGS__, a = encodeURIComponent, RE = /(?:Library ID|מזהה ספרייה|ID ספרייה|ID de la biblioteca|Bibliotheks-ID)[^0-9]{0,14}(\d{10,})/i;
+    if (document.getElementById('rs-bm')) return;
+    var u = location.href, urlId = (u.match(/[?&]id=(\d+)/) || [])[1] || '', id = urlId, el = null, best = 1e9, w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), n, m;
+    while ((n = w.nextNode())) { m = RE.exec(n.nodeValue); if (m && n.parentElement) { var r = n.parentElement.getBoundingClientRect(), d = Math.abs((r.top + r.bottom) / 2 - innerHeight / 2); if (d < best) { best = d; el = n.parentElement; if (!urlId) id = m[1] } } }
+    var card = el, k = 0; while (card && card.parentElement && k++ < 14) { card = card.parentElement; if (card.getBoundingClientRect().height > 220 && card.querySelector('img,video')) break }
+    var lines = (card || document.body).innerText.split('\n').map(function (x) { return x.trim() }).filter(Boolean), skip = /^(active|inactive|platforms?|see ad details|see summary details|library id|started running|sponsored|open dropdown|ad library|categories)/i;
+    var copy = lines.filter(function (l) { return l.length > 18 && !skip.test(l) && !RE.test(l) }).sort(function (x, y) { return y.length - x.length })[0] || '', since = (lines.filter(function (l) { return /started running/i.test(l) })[0] || '').replace(/^.*?on\s+/i, ''), sinceMs = Date.parse(since) || '';
+    var pg = card ? [].slice.call(card.querySelectorAll('a[href]')).filter(function (x) { return /facebook\.com\/(?!ads)/.test(x.href) && x.textContent.trim() })[0] : null, adv = pg ? pg.textContent.trim().slice(0, 80) : '';
+    var vid = card ? card.querySelector('video') : null, ts = vid && vid.currentTime > 1 ? Math.floor(vid.currentTime) : '';
+    var host = document.createElement('div'); host.id = 'rs-bm'; host.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:2147483647'; var root = host.attachShadow({ mode: 'open' }), rating = 0, tg = [];
+    root.innerHTML = '<style>*{box-sizing:border-box;font:600 15px/1.3 -apple-system,Segoe UI,Roboto,sans-serif}.c{max-width:440px;margin:0 auto 10px;background:#fff;color:#111;border-radius:22px;padding:14px;box-shadow:0 -6px 40px rgba(0,0,0,.3);margin-inline:10px}@media(min-width:480px){.c{margin:0 auto 14px}}textarea{width:100%;min-height:76px;border:0;border-radius:14px;background:#f1f1f4;padding:12px;font-size:16px;color:#111;resize:none;outline:0}.r{display:flex;gap:8px;align-items:center;margin-top:10px}button{border:0;border-radius:50%;width:44px;height:44px;background:#f1f1f4;color:#333;font-size:20px;cursor:pointer;padding:0}button.on{background:#111;color:#fff}.s{flex:1;border-radius:16px;background:#13a068;color:#fff;font-weight:800;font-size:16px;height:44px}.t{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.t button,.st button{width:auto;height:auto;border-radius:14px;padding:8px 12px;font-size:14px}.st{display:flex;gap:4px;margin-top:10px}.st button{background:none;font-size:28px;color:#c9c9cf;padding:0 4px}.st button.on{color:#f5a623}.h{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-weight:800}.h small{font-weight:600;color:#777;display:block}.x{width:32px;height:32px;font-size:15px}[hidden]{display:none!important}</style><div class="c"><div class="h"><span>Save ad<small></small></span><button class="x" aria-label="Close">✕</button></div><textarea placeholder="Note" aria-label="Note"></textarea><div class="r"><button data-p="r" aria-label="Rate">★</button><button data-p="t" aria-label="Tags">#</button><button class="s">Save to Research</button></div><div class="st" hidden></div><div class="t" hidden></div></div>';
+    document.body.appendChild(host); var q = function (s) { return root.querySelector(s) }, ta = q('textarea'), st = q('.st'), tgs = q('.t');
+    q('small').textContent = (adv ? adv + ' · ' : '') + (id ? 'ID ' + id : 'This page'); ta.focus();
+    var paintR = function () { [].slice.call(st.children).forEach(function (b, i) { b.className = i < rating ? 'on' : '' }); q('[data-p=r]').className = rating ? 'on' : '' };
+    st.innerHTML = [1, 2, 3, 4, 5].map(function (i) { return '<button data-r="' + i + '" aria-label="' + i + '">★</button>' }).join(''); [].slice.call(st.children).forEach(function (b, i) { b.onclick = function () { rating = rating === i + 1 ? 0 : i + 1; paintR() } });
+    tgs.innerHTML = TAGS.map(function (x) { return '<button data-g="' + x + '">' + x + '</button>' }).join(''); [].slice.call(tgs.children).forEach(function (b) { b.onclick = function () { var x = b.dataset.g, i = tg.indexOf(x); if (i < 0) tg.push(x); else tg.splice(i, 1); b.className = i < 0 ? 'on' : ''; q('[data-p=t]').className = tg.length ? 'on' : '' } });
+    q('[data-p=r]').onclick = function () { st.hidden = !st.hidden; tgs.hidden = true }; q('[data-p=t]').onclick = function () { tgs.hidden = !tgs.hidden; st.hidden = true };
+    q('.x').onclick = function () { host.remove() };
+    q('.s').onclick = function () {
+      var url = id ? 'https://www.facebook.com/ads/library/?id=' + id : u, link = APP + '?save=ad&url=' + a(url) + (id ? '&adid=' + id : '') + '&title=' + a(adv ? adv + ' · ' + (id || '').slice(-6) : document.title) + '&text=' + a(copy.slice(0, 1200)) + '&note=' + a(ta.value) + '&rating=' + rating + '&tags=' + a(tg.join(',')) + '&adv=' + a(adv) + '&since=' + sinceMs + '&ts=' + ts;
+      var win = window.open(link, '_blank'); if (win) host.remove(); else { q('.s').outerHTML = '<a class="s" style="display:grid;place-items:center;text-decoration:none" href="' + link + '" target="_blank">Open Research</a>' }
+    };
+  };
+  return 'javascript:(' + f.toString().replace('__APP__', app).replace('__TAGS__', tags).replace(/\s+/g, ' ') + ')()';
 }
 
 /* ---------- the Chrome extension: it keeps an inbox, this app pulls it when open ---------- */
 const EXT_ID = 'jjpejkbjgegicnkfdjfmdmanoninfbkp';
-const extCall = msg => new Promise(res => { try { if (!(window.chrome && chrome.runtime && chrome.runtime.sendMessage)) return res(null); chrome.runtime.sendMessage(EXT_ID, msg, r => { void chrome.runtime.lastError; res(r || null) }) } catch (e) { res(null) } });
+const extBridge = msg => new Promise(res => { const id = uid(), on = e => { if (e.source === window && e.data && e.data.research === 'res' && e.data.id === id) { removeEventListener('message', on); clearTimeout(tm); res(e.data.res && !e.data.res.error ? e.data.res : null) } }, tm = setTimeout(() => { removeEventListener('message', on); res(null) }, 900); addEventListener('message', on); window.postMessage({ research: 'req', id, msg }, '*') });
+const extCall = msg => extDirect(msg).then(r => r || extBridge(msg));
+const extDirect = msg => new Promise(res => { try { if (window.__noDirect) return res(null); if (!(window.chrome && chrome.runtime && chrome.runtime.sendMessage)) return res(null); chrome.runtime.sendMessage(EXT_ID, msg, r => { void chrome.runtime.lastError; res(r || null) }) } catch (e) { res(null) } });
 async function extStatus() { const r = await extCall({ op: 'ping' }); S.ext = r && r.ok ? r : null; if (S.ext) extCall({ op: 'appUrl', url: APP_URL() }); return S.ext }
 let pulling = false;
 async function importInbox() { // saved ads become findings in the active project; the same ad is merged, never doubled; the inbox is cleared only after saving

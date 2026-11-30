@@ -74,5 +74,13 @@ module.exports = async () => {
     const sv = await app.evaluate(() => ({ t: document.querySelector('.sh').innerText, dl: !!document.querySelector('.sh [data-a=extdl]') }));
     ok('its sheet shows the connected state and no install steps', /Connected/.test(sv.t) && !sv.dl);
     ok('no page errors in the app', aerr.length === 0, aerr.join('|'));
+
+    // Safari has no externally_connectable: the same hand-over works through a content script on the app page
+    await sw.evaluate(async () => { await save({ adId: '999000999000999', url: 'https://www.facebook.com/ads/library/?id=999000999000999', title: 'Bridge ad', note: 'via bridge', rating: 3, tags: [], shot: '' }) });
+    const br = await ctx.newPage(); await br.addInitScript(() => { window.__noDirect = true }); await br.goto(`http://localhost:${port}/index.html`); await br.waitForFunction(() => window.READY);
+    await br.waitForFunction(() => S.items.some(i => i.adId === '999000999000999'), null, { timeout: 15000 }).catch(() => { });
+    const bs = await br.evaluate(() => ({ ext: !!S.ext, got: S.items.find(i => i.adId === '999000999000999') }));
+    ok('without direct messaging (Safari), the page still finds the extension and pulls the inbox through the bridge', bs.ext && bs.got && bs.got.rating === 3 && /via bridge/.test(bs.got.text), JSON.stringify(bs));
+    ok('the bridge clears the inbox after saving', (await inbox()).length === 0);
   } finally { if (ctx) await ctx.close(); srv.close() }
 };
