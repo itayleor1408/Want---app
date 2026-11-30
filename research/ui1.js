@@ -135,7 +135,7 @@ function openItem(id, o = {}) {
     <input class="f" data-f="tags" value="${esc(it.tags.join(', '))}" placeholder="${t('Tags')}" aria-label="${t('Tags')}">
     ${cfg('ratings', { pid }) ? `<div class="row" style="padding:4px 0"><span class="gt">${t('Rating')}</span><span id="st">${[1, 2, 3, 4, 5].map(n => `<button class="sm" data-r="${n}" aria-label="${n}" style="display:inline-grid;color:${n <= it.rating ? '#f5a623' : 'var(--s)'}">${ic('star', 20).replace('fill="none"', n <= it.rating ? 'fill="currentColor"' : 'fill="none"')}</button>`).join('')}</span></div>` : ''}
     ${seg([['new', t('new')], ['reviewing', t('reviewing')], ['done', t('done')]], it.status, 'data-st')}
-    <div class="row" style="padding:2px 0"><span class="gt">${t('Private')}<br><span class="mut">${t('Private notes stay out of exports.')}</span></span>${tog(it.priv, 'data-pv', t('Private'))}</div>
+    <div class="tw"><div class="row" style="padding:2px 0"><span class="gt">${t('Private')}</span>${tipBtn()}${tog(it.priv, 'data-pv', t('Private'))}</div><div class="gx"><div><div class="gi" style="padding:0 0 8px">${t('Private notes stay out of exports.')}</div></div></div></div>
     <div class="row" style="padding:2px 0"><span class="gt">${t('Ready for presentation')}</span>${tog(it.ready, 'data-rd', t('Ready for presentation'))}</div>
   </div></div></div></div>
 `;

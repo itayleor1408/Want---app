@@ -252,6 +252,27 @@ function bookmarklet() { // runs on the ad page itself, so it can read what you 
   return 'javascript:(' + f.toString().replace('__APP__', app).replace(/\s+/g, ' ') + ')()';
 }
 
+/* ---------- the Chrome extension: it keeps an inbox, this app pulls it when open ---------- */
+const EXT_ID = 'jjpejkbjgegicnkfdjfmdmanoninfbkp';
+const extCall = msg => new Promise(res => { try { if (!(window.chrome && chrome.runtime && chrome.runtime.sendMessage)) return res(null); chrome.runtime.sendMessage(EXT_ID, msg, r => { void chrome.runtime.lastError; res(r || null) }) } catch (e) { res(null) } });
+async function extStatus() { const r = await extCall({ op: 'ping' }); S.ext = r && r.ok ? r : null; if (S.ext) extCall({ op: 'appUrl', url: APP_URL() }); return S.ext }
+let pulling = false;
+async function importInbox() { // saved ads become findings in the active project; the same ad is merged, never doubled; the inbox is cleared only after saving
+  if (pulling) return null; pulling = true;
+  try {
+    const r = await extCall({ op: 'list' }); if (!r || !r.items || !r.items.length) return null;
+    const p = activeP() || await newProject(t('New project')); let n = 0; const ids = [];
+    for (const x of r.items) {
+      const dup = S.items.find(i => i.pid === p.id && ((x.adId && i.adId === x.adId) || (x.url && i.url === x.url)));
+      let mid; if (x.shot && !(dup && dup.media.length)) { const b = await (await fetch(x.shot)).blob(); mid = (await addMedia(p.id, b, (x.adId || 'page') + '.' + (b.type.includes('png') ? 'png' : 'jpg'))).id }
+      if (dup) { if (x.note && !(dup.text || '').includes(x.note)) dup.text = (dup.text ? dup.text + '\n\n' : '') + x.note; if (x.rating) dup.rating = x.rating; dup.tags = [...new Set([...dup.tags, ...(x.tags || [])])]; if (x.ts != null) dup.ts = x.ts; if (mid) dup.media.push(mid); await saveItem(dup) }
+      else { const rule = siteRule(x.url), body = [x.note, x.text && '— ' + t('Ad copy') + ' —\n' + x.text].filter(Boolean).join('\n\n'); await newItem(p.id, { type: rule?.cat || (x.adId ? 'ad' : 'source'), title: x.title || hostOf(x.url), text: body, url: x.url, adId: x.adId || '', adv: x.adv || '', tags: [...new Set([...(x.tags || []), ...splitTags(rule?.tags)])], rating: x.rating || 0, ts: x.ts ?? null, media: mid ? [mid] : [], created: x.created || Date.now() }); n++ }
+      ids.push(x.id);
+    }
+    await extCall({ op: 'ack', ids }); return { n, total: ids.length, p };
+  } finally { pulling = false }
+}
+
 /* ---------- automations: run only while the app is open; never pretend otherwise ---------- */
 const WHEN = { evening: 'Every evening (after 18:00)', weekly: 'Every week', complete: 'A project is completed', ready: 'A finding is marked ready' };
 const logRun = (r, ok, msg) => { S.integ.log.unshift({ t: Date.now(), rule: r.name || r.when, ok, msg }); S.integ.log = S.integ.log.slice(0, 30); saveMeta('integ', S.integ) };

@@ -32,10 +32,11 @@ async function handleParams() {
   else if (q.get('export') === 'today') { const its = S.items.filter(i => day(i.created) === day() && !i.priv); if (!its.length) toast('Nothing here yet'); else { const pid = its[0].pid; S.view = { n: 'project', pid }; render(); sheet(`<div class="shd">${t("Export today's research")}</div><p class="sub" style="text-align:center">${its.length} ${t('items')}</p><div class="trio"><button class="ib p" style="width:76px;height:76px" data-go aria-label="${t('Share')}">${ic('share', 30)}</button></div>`).el.querySelector('[data-go]').onclick = e => { sheets.forEach(s => s.close()); openShare({ scope: 'items', pid, items: its }, { anchor: e.currentTarget }) } } }
   clean();
 }
+async function pullInbox() { const r = await importInbox(); if (r && r.total) { if (S.view.n === 'project' || S.view.n === 'home') { if (S.view.n === 'home') S.view = { n: 'project', pid: r.p.id }; render() } toast(t('Saved from Chrome') + ': ' + r.total) } }
 (async () => {
   await loadAll(); applyEnv();
   if (!S.cfg.global.lang && !S.dev.lang && /^he/i.test(navigator.language)) { S.dev.lang = 'he'; devSave(); applyEnv() }
   if (!S.active || !proj(S.active)) S.active = S.projects[0]?.id || ''; render();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => { });
-  await handleParams(); checkBanners(); document.addEventListener('visibilitychange', () => { if (!document.hidden) checkBanners() }); window.READY = true;
+  await handleParams(); checkBanners(); extStatus().then(x => { if (x) { pullInbox(); setInterval(() => { if (!document.hidden) pullInbox() }, 8000) } }); document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkBanners(); if (S.ext) pullInbox() } }); window.READY = true;
 })();

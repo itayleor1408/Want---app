@@ -1,0 +1,60 @@
+{
+  "manifest_version": 3,
+  "name": "Research. Save",
+  "version": "1.0.0",
+  "description": "Save ads and notes from the Meta Ads Library straight into Research, in one click.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAr9NtTE1J8ZM8YYs8WgSIrBE+4LVy3dUMhyy4fiZpPkYect2hxEtvAlTG0Tj8MYTQZOBhYWsExAn7fTRYxL2SQERW3dWmPwoyVZYm4NXLH+D5o+sJzzok6EXrZgs+GdB4kcCa7z1MZOgO2o+9tMf9coereqdTi9inPHZLRneIb17l5q15zuxM/vQcqLqv7u4Ohn7Rl8SeRKEOPnJSkso4qcIB8iXWJT8L7HVRW/PzR2wACDTAoGKJ8+z4rYPCg8OyZDvkwPw4cGbuOQrMYTkZpPFuepntvhJrKiOrL++KJolBFMgmsyBgTrlwSx2tF1rH+f+5VglPID0rVxd1txAZ5wIDAQAB",
+  "permissions": [
+    "storage",
+    "unlimitedStorage",
+    "activeTab",
+    "contextMenus",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://www.facebook.com/ads/library/*",
+    "https://facebook.com/ads/library/*",
+    "https://*.fbcdn.net/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Research"
+  },
+  "options_page": "options.html",
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.facebook.com/ads/library/*",
+        "https://facebook.com/ads/library/*"
+      ],
+      "js": [
+        "content-meta.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "commands": {
+    "save-page": {
+      "suggested_key": {
+        "default": "Alt+S"
+      },
+      "description": "Save this page (or the selected text) to Research"
+    }
+  },
+  "externally_connectable": {
+    "matches": [
+      "https://*.github.io/*",
+      "https://*.pages.dev/*",
+      "https://*.workers.dev/*",
+      "http://localhost/*"
+    ]
+  },
+  "icons": {
+    "16": "icon-16.png",
+    "48": "icon-48.png",
+    "128": "icon-128.png"
+  }
+}
