@@ -71,6 +71,14 @@ def main():
         # Diagnostics: print every thread's stack if the process stops answering (works even with the GIL held).
         import faulthandler
         faulthandler.dump_traceback_later(int(os.environ["TAKEREVIEW_HANG_DUMP"]), repeat=True, file=sys.stderr)
+    # Load every native library here, on the main thread, before any worker thread exists.
+    # On Windows, loading a DLL (numpy/OpenBLAS, CTranslate2) from a worker thread while other
+    # threads start deadlocks the whole process on the system loader lock.
+    import numpy, av  # noqa: F401
+    try:
+        import ctranslate2, faster_whisper  # noqa: F401
+    except Exception as e:  # the app still opens and reports the problem when transcribing
+        print(f"speech engine import failed: {e}", file=sys.stderr)
     from core.log import setup, log
     from core.db import DB
     from core import server, media
