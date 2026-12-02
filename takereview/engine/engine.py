@@ -1,0 +1,98 @@
+"""TakeReview engine: the local process that transcribes and serves media to the desktop window.
+
+Started by the Electron shell (main.js). Prints one JSON line {"ready": true, "port": ..., "token": ...}
+on stdout when it is listening, and exits by itself when the shell goes away (stdin closes).
+
+    python engine.py                 run the engine (what the desktop app does)
+    python engine.py --browser       open the UI in a normal browser, for development
+    python engine.py --selftest      check that every bundled part loads (used by the build)
+"""
+import os, sys, json, threading, atexit
+
+HERE = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
+sys.path.insert(0, HERE)
+# Console-less starts (pythonw, packaged) have no stdout/stderr: printing would crash.
+if sys.stdout is None: sys.stdout = open(os.devnull, "w", encoding="utf-8")
+if sys.stderr is None: sys.stderr = open(os.devnull, "w", encoding="utf-8")
+os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
+os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
+os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
+os.environ.setdefault("HF_HUB_DISABLE_XET", "1")   # plain HTTPS downloads: predictable progress, fewer moving parts
+
+VERSION = "0.2.0"
+
+
+def selftest():
+    """Loads every heavy dependency the packaged engine needs and runs it on synthetic audio."""
+    import numpy as np, wave, tempfile
+    from core import media, gpu
+    out = {"version": VERSION}
+    import ctranslate2, av, faster_whisper
+    out["ctranslate2"] = ctranslate2.__version__
+    out["faster_whisper"] = faster_whisper.__version__
+    out["av"] = av.__version__
+    out["cuda_devices"] = gpu.cuda_devices()
+    out["ffmpeg"] = bool(media.ffmpeg_bin())
+    # 3 s of tone with a gap, through the real decode path (bundled ffmpeg) and the real VAD model.
+    sr = 16000
+    t = np.arange(sr * 3) / sr
+    sig = (0.3 * np.sin(2 * np.pi * 220 * t) * (t % 1.5 < 1.0)).astype(np.float32)
+    p = os.path.join(tempfile.mkdtemp(), "selftest.wav")
+    with wave.open(p, "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes((sig * 32767).astype(np.int16).tobytes())
+    audio = media.decode_audio16k(p)
+    out["decoded_seconds"] = round(len(audio) / sr, 2)
+    from faster_whisper.vad import get_speech_timestamps, VadOptions
+    get_speech_timestamps(audio, VadOptions())
+    out["vad"] = True
+    assert abs(out["decoded_seconds"] - 3) < 0.1, out
+    print(json.dumps({"selftest": "ok", **out}), flush=True)
+
+
+def main():
+    if "--selftest" in sys.argv:
+        selftest(); return
+    from core.log import setup, log
+    from core.db import DB
+    from core import server, media
+    from core.api import Api
+    setup()
+    log.info("TakeReview engine %s starting (Python %s, %s)", VERSION, sys.version.split()[0], sys.platform)
+    atexit.register(media.kill_children)
+
+    def crash(t, v, tb):
+        import traceback
+        log.error("unexpected error\n%s", "".join(traceback.format_exception(t, v, tb)))
+    sys.excepthook = crash
+    threading.excepthook = lambda a: crash(a.exc_type, a.exc_value, a.exc_traceback)
+
+    db = DB()
+    holder = {}
+
+    class Lazy:  # the server needs the api, the api needs the server's port
+        def __getattr__(self, n): return getattr(holder["api"], n)
+    port = server.start(db, api=Lazy(), port=int(os.environ.get("TAKEREVIEW_PORT", "0")))
+    holder["api"] = Api(db, port, server.TOKEN, VERSION)
+
+    if "--browser" in sys.argv:
+        import webbrowser
+        url = f"http://127.0.0.1:{port}/?engine=http://127.0.0.1:{port}&t={server.TOKEN}"
+        print("Open:", url, flush=True)
+        if "--no-open" not in sys.argv: webbrowser.open(url)
+        threading.Event().wait()
+        return
+
+    print(json.dumps({"ready": True, "port": port, "token": server.TOKEN, "version": VERSION}), flush=True)
+    # The desktop shell holds our stdin open. When it closes (app quit or crash), we leave too.
+    try:
+        while sys.stdin.read(1024):
+            pass
+    except Exception:
+        pass
+    log.info("shell went away, engine exiting")
+    media.kill_children()
+    os._exit(0)
+
+
+if __name__ == "__main__":
+    main()

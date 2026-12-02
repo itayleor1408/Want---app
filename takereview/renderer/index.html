@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en" data-accent="violet" data-size="m" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' http://127.0.0.1:*; media-src 'self' blob: http://127.0.0.1:*; img-src 'self' data: http://127.0.0.1:*; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'">
+<title>TakeReview</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="titlebar">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="url(#lg)"/><path d="M10 9.5v13l9.5-6.5z" fill="#fff"/><path d="M19.5 20.5l2.4 2.4 4.6-5.4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><defs><linearGradient id="lg" x1="0" y1="0" x2="32" y2="32"><stop offset="0" stop-color="#9D8CFF"/><stop offset="1" stop-color="#6A55F5"/></linearGradient></defs></svg>
+    <span>TakeReview</span>
+  </div>
+  <div class="engine" id="engine"><span class="dot"></span><span id="engineText">Starting…</span></div>
+  <div class="tb-actions">
+    <button class="tb-btn" id="addFiles" title="Add files (Ctrl+O)"><i data-i="filePlus"></i><span>Add files</span></button>
+    <button class="tb-btn" id="addFolder" title="Add a folder"><i data-i="folder"></i><span>Add folder</span></button>
+    <button class="tb-btn icon" id="openSettings" title="Settings (Ctrl+,)"><i data-i="gear"></i><span class="upd-dot" id="updDot" hidden></span></button>
+  </div>
+</header>
+<div class="layout">
+  <aside class="side">
+    <div class="side-head">
+      <div class="sh-text"><h2>Files</h2><p id="sideSummary">Nothing yet</p></div>
+      <button class="btn small" id="retryFailed" hidden></button>
+    </div>
+    <div class="overall"><div class="bar"><span id="overallBar"></span></div></div>
+    <div class="files" id="files"></div>
+  </aside>
+  <main class="main" id="main"></main>
+</div>
+<div class="drop-overlay" id="dropOverlay"><div><i data-i="download"></i><h2>Drop to add</h2><p>Videos, audio, or whole folders</p></div></div>
+<div class="modal-wrap" id="modalWrap"><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast"><span id="toastIcon"></span><span id="toastText"></span><button class="btn small primary" id="toastAct" hidden></button></div>
+<script src="icons.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

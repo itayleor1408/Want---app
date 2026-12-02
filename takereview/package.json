@@ -1,0 +1,49 @@
+{
+  "name": "takereview",
+  "productName": "TakeReview",
+  "version": "0.2.0",
+  "description": "Review raw takes fast: transcribe, compare repeats, keep the best.",
+  "main": "main.js",
+  "author": "TakeReview",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test tests/shell.test.js",
+    "dist": "electron-builder --win nsis --x64 --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0",
+    "pe-library": "^1.0.1",
+    "resedit": "^2.0.3"
+  },
+  "build": {
+    "appId": "com.itayleor.takereview",
+    "productName": "TakeReview",
+    "directories": { "output": "dist" },
+    "files": ["main.js", "preload.js", "renderer/**/*", "build/icon.png", "package.json"],
+    "extraResources": [{ "from": "engine-dist/takereview-engine", "to": "engine", "filter": ["**/*"] }],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "icon": "build/icon.ico",
+      "artifactName": "TakeReview-Setup-${version}.${ext}",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "TakeReview",
+      "deleteAppDataOnUninstall": false,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico"
+    },
+    "publish": [{ "provider": "generic", "url": "https://github.com/itayleor1408/Want---app/releases/download/takereview-latest" }],
+    "afterPack": "build/afterPack.js"
+  }
+}
