@@ -20,7 +20,13 @@ On first start it downloads, once, the Hebrew speech model (about 1.6 GB) and NV
 - Review: the copy on one side, the takes of the selected line on the other (clipped player, differences
   highlighted, hints such as fillers, pauses, false starts). Keep one take, reject others, or mark the line
   for re-shoot, with a note. Keys: ↑/↓ lines, ←/→ takes, Space play, A keep, R reject, S re-shoot,
-  E note, Y same line, F recordings, < > speed, Ctrl+B sidebar, Ctrl+\ copy column, F11 full screen.
+  E note, Y same line, F recordings, < > speed, Ctrl+Z undo, Ctrl+B sidebar, Ctrl+\ copy column,
+  F11 video full screen (Keep / Reject work there too).
+- Sentence breaks are lined up across takes: pieces that together are one known line are joined, a piece
+  that is really two known lines is split, and a stray word ("אז") joins the sentence it belongs to.
+- Takes of one line correct each other: a single mis-heard word that sounds like what the other takes
+  agree on is fixed (underlined; hover shows what was heard). Settings → Review & speech turns it off.
+- Panels resize by dragging their edge (double-click resets); sidebar and copy column slide away.
 
 ## Updates
 The app checks for updates at start and every 4 hours, downloads them in the background, and installs
