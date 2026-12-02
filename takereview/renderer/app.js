@@ -132,7 +132,7 @@ function setupCard(){
   const row = (ic, label, a, b) => `<div class="dl ${b && a>=b ? 'ok' : ''}"><b>${icon(b && a>=b ? 'check' : ic)}${label}</b><span class="n">${b && a>=b ? 'Done' : `${(a/1000).toFixed(2)} of ${(b/1000).toFixed(1)} GB`}</span><div class="bar"><span style="width:${pct(a,b)}%"></span></div></div>`;
   return `<div class="setup" id="setupCard"><div class="top"><span class="badge">${icon('download')}</span><div><h1>Getting ready, one time only</h1>
     <p>TakeReview is downloading what it needs to transcribe on this computer. Next time it starts instantly.</p></div></div>
-    ${p.model_total_mb ? row('mic', 'Hebrew speech model', p.model_mb, p.model_total_mb) : ''}
+    ${p.model_total_mb ? row('mic', ({'ivrit-turbo':'Hebrew speech model','small':'Light speech model'})[p.model] || 'Speech model', p.model_mb, p.model_total_mb) : ''}
     ${p.gpu_total_mb ? row('spark', 'GPU speed-up (NVIDIA)', p.gpu_mb, p.gpu_total_mb) : ''}
     <p class="foot">${icon('info')}You can already add files. They start as soon as this finishes. Nothing you record is uploaded.</p></div>`;
 }
