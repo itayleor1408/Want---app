@@ -11,6 +11,17 @@ and run it. It installs for the current user, adds a desktop and Start-menu shor
 On first start it downloads, once, the Hebrew speech model (about 1.6 GB) and NVIDIA's GPU libraries
 (about 1.2 GB), with progress on screen. Files can be added while that runs.
 
+## How it works
+- **Videos** live in the sidebar, like chats. A video is one piece of copy. **Groups** hold several videos.
+- Drop recordings on a video (or on its row in the sidebar). Every recording is transcribed and cut into
+  sentences. Repeats of the same sentence, in one clip or across clips, become **takes** of one **line**.
+  Sentences only a later recording has are slotted in where they belong; the run-through that covers the
+  most lines sets the order. Close-but-unsure matches ask: *is this the same line?*
+- Review: the copy on one side, the takes of the selected line on the other (clipped player, differences
+  highlighted, hints such as fillers, pauses, false starts). Keep one take, reject others, or mark the line
+  for re-shoot, with a note. Keys: ↑/↓ lines, ←/→ takes, Space play, A keep, R reject, S re-shoot,
+  E note, Y same line, F recordings, < > speed, Ctrl+B sidebar, Ctrl+\ copy column, F11 full screen.
+
 ## Updates
 The app checks for updates at start and every 4 hours, downloads them in the background, and installs
 when you restart (or press **Restart now** / **Settings → App & updates → Restart and update**).

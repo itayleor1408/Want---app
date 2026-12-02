@@ -25,15 +25,17 @@ async function wait(expr, label, secs = 60) { for (let i = 0; i < secs * 5; i++)
     await wait('window.desktop && E.state === "ready" && !!S.media', 'bundled engine started', 60);
     const info = await ev('window.desktop.info()');
     assert.equal(info.version, require('../package.json').version); assert.equal(info.packaged, true);
-    await ev(`addPaths(${JSON.stringify([media])})`);
-    await wait(`S.files.length === ${expected} && S.files.every(f => f.status === "done") && S.files.every(f => f.proxy_status !== "queued" && f.proxy_status !== "making")`, 'files transcribed', 180);
-    const files = await ev('S.files');
+    await ev(`addPaths(null, ${JSON.stringify([media])})`);
+    await wait(`V && V.files.length === ${expected} && V.files.every(f => f.status === "done") && V.files.every(f => f.proxy_status !== "queued" && f.proxy_status !== "making") && V.lines.length > 0`, 'recordings transcribed into one video', 180);
+    const files = await ev('V.files');
     for (const f of files) assert.notEqual(f.proxy_status, 'error', f.name);
-    await ev('document.querySelector(".file").click()'); await sleep(1500);
+    const multi = await ev('V.lines.filter(l => l.takes.length > 1).length');
+    assert.ok(multi > 0, 'repeated lines were not grouped');
+    await ev('selectLine(V.lines.find(l => l.takes.length > 1).id)'); await sleep(1500);
     const out = await cdp('Page.captureScreenshot', { format: 'png' });
     fs.mkdirSync(path.resolve(__dirname, 'out'), { recursive: true });
     fs.writeFileSync(path.resolve(__dirname, 'out', 'packaged-app.png'), Buffer.from(out.data, 'base64'));
-    console.log(`PACKAGED PASS: v${info.version}, bundled engine, ${files.length} files transcribed and previewed.`);
+    console.log(`PACKAGED PASS: v${info.version}, bundled engine, ${files.length} recordings in one video, ${multi} lines with several takes.`);
   } catch (e) { console.error(e); process.exitCode = 1; }
   finally { try { ws && ws.close(); } catch { } if (proc) spawn('taskkill', ['/pid', String(proc.pid), '/T', '/F']); }
 })();

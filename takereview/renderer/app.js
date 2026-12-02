@@ -1,21 +1,23 @@
-/* TakeReview window. Talks to the local engine over 127.0.0.1 and to the desktop shell through window.desktop. */
+/* TakeReview window.
+   Sidebar of videos (and groups of videos). A video is one piece of copy: its lines in order, each
+   with every take of it from every recording. Review = pick the take to keep for every line.
+   Talks to the local engine over 127.0.0.1 and to the desktop shell through window.desktop. */
 const qs = new URLSearchParams(location.search);
 const D = window.desktop || null;           // null when opened in a plain browser for development
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = { get(k, d){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } },
+                set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
 
-const thumbOk = {};
 // ---------- engine connection ----------
+const thumbOk = {};
 let E = {state:'starting', port:0, token:'', base:'', error:''};
 function setEngine(e){
-  if (e.port && e.port !== E.port){ for (const k in thumbOk) delete thumbOk[k]; S.media = ''; lastListKey = ''; }
+  if (e.port && e.port !== E.port){ for (const k in thumbOk) delete thumbOk[k]; S.media = ''; treeKey = ''; vKey = {}; }
   E = {...E, ...e, base: e.port ? `http://127.0.0.1:${e.port}` : E.base};
   renderTop();
   if (E.state !== 'ready') renderMain();
 }
-if (D){ D.engine().then(setEngine); D.on('engine', setEngine); }
-else { const u = new URL(qs.get('engine') || location.origin); setEngine({state:'ready', port:+u.port, token:qs.get('t')}); }
-
 async function api(name, ...args){
   if (E.state !== 'ready') throw new Error('The engine is not running yet.');
   const r = await fetch(`${E.base}/api/${E.token}/${name}`, {method:'POST', body:JSON.stringify(args)});
@@ -23,349 +25,732 @@ async function api(name, ...args){
 }
 
 // ---------- helpers ----------
-const tc = (s, ms=false) => { s = Math.max(0, s||0); const h=Math.floor(s/3600), m=Math.floor(s%3600/60), x=Math.floor(s%60);
+const tc = (s, tenth=false) => { s = Math.max(0, s||0); const h=Math.floor(s/3600), m=Math.floor(s%3600/60), x=Math.floor(s%60);
   const base = (h? h+':'+String(m).padStart(2,'0') : m) + ':' + String(x).padStart(2,'0');
-  return ms ? base + '.' + String(Math.floor(s%1*10)) : base; };
+  return tenth ? base + '.' + Math.floor(s%1*10) : base; };
 const mb = b => b > 1e9 ? (b/1e9).toFixed(1)+' GB' : b > 1e6 ? Math.round(b/1e6)+' MB' : Math.max(1, Math.round(b/1e3))+' KB';
-const isHeb = s => /[֐-׿]/.test(s);
-const LANG = {he:'Hebrew', en:'English'};
+const isHeb = s => /[֐-׿]/.test(s || '');
+const dirOf = s => isHeb(s) ? 'rtl' : 'ltr';
+const plural = (n, a, b) => `${n} ${n === 1 ? a : (b || a + 's')}`;
+const normTok = w => w.toLowerCase().replace(/[֑-ׇ]/g, '').replace(/[^\p{L}\p{N}]/gu, '');
+const PAD = 0.15, PAD_END = 0.3;
+const RATES = [0.75, 1, 1.25, 1.5, 1.75, 2];
+let rate = store.get('tr.rate', 1);
+const fmtRate = x => (x === 1 ? '1' : String(x)) + '×';
 
-function chip(f){
-  switch (f.status){
-    case 'queued': return `<span class="chip queued">${icon('clock')}Waiting</span>`;
-    case 'loading': return `<span class="chip work">${icon('spark')}${/Downloading/.test(S.engine) ? 'Downloading model' : 'Loading model'}</span>`;
-    case 'transcribing': return `<span class="chip work">${icon('wave')}Transcribing ${Math.round(f.progress*100)}%</span>`;
-    case 'done': return `<span class="chip done">${icon('check')}Transcribed</span>`;
-    case 'error': return `<span class="chip error">${icon('alert')}Failed</span>`;
-  }
-  return '';
+// Words of `text` that are not in `ref` (longest common subsequence on normalised words).
+function diffHTML(text, ref){
+  const a = text.split(/\s+/).filter(Boolean);
+  if (!ref) return a.map(esc).join(' ');
+  const A = a.map(normTok), B = ref.split(/\s+/).filter(Boolean).map(normTok);
+  const n = A.length, m = B.length, L = Array.from({length:n+1}, () => new Int16Array(m+1));
+  for (let i = n-1; i >= 0; i--) for (let j = m-1; j >= 0; j--) L[i][j] = A[i] && A[i] === B[j] ? L[i+1][j+1] + 1 : Math.max(L[i+1][j], L[i][j+1]);
+  const same = new Set(); let i = 0, j = 0;
+  while (i < n && j < m){ if (A[i] && A[i] === B[j]){ same.add(i); i++; j++; } else if (L[i+1][j] >= L[i][j+1]) i++; else j++; }
+  return a.map((w, k) => same.has(k) || !A[k] ? esc(w) : `<span class="d">${esc(w)}</span>`).join(' ');
 }
 
 // ---------- state ----------
-let S = {files:[], engine:'', media:'', thumbs:'', prep:null}, sel = null, settings = null, pollStarted = false;
-let tr = {fid:null, segs:[], count:-1, status:null};
-let lastListKey = '', fails = 0; const seenIds = new Set();
+let S = {videos:[], groups:[], rev:0, media:'', thumbs:'', prep:null, engine:''};
+let V = null;                               // the open video: {video, files, lines}
+let cur = {vid: store.get('tr.vid', null), line: null, take: null};
+let filter = 'all', showAsides = false, fails = 0, lastRev = -1, renaming = null, filesOpen = false;
+let treeKey = '', vKey = {};
 
 async function poll(){
   if (E.state !== 'ready'){ setTimeout(poll, 300); return; }
   try{
     const st = await api('state'); const first = !S.media; S = st;
-    if (first){ renderMain(); loadSettings(); }
+    if (first){ loadSettings(); if (cur.vid && !S.videos.some(v => v.id === cur.vid)) cur.vid = null; renderMain(); }
     for (const a of st.alerts) showAlert(a);
-    renderTop(); loadThumbs(); renderList();
-    if (sel == null && st.files.length) select(st.files[0].id);
-    else if (sel != null && !st.files.find(f => f.id === sel)) { sel = null; st.files.length ? select(st.files[0].id) : renderMain(); }
-    else refreshMain();
+    if (st.events.length) eventsToast(st.events);
+    renderTop(); renderTree();
+    if (cur.vid && !S.videos.some(v => v.id === cur.vid)){ openVideo(null); }
+    else if (cur.vid && st.rev !== lastRev){ lastRev = st.rev; await fetchVideo(); }
+    else if (!cur.vid) refreshStart();
     fails = 0;
   } catch(e){ console.error(e); if (!D && ++fails === 6) showAlert({kind:'error', title:'Lost contact with the engine', body:'The engine is not answering. Restart it and reload this page.'}); }
-  setTimeout(poll, document.hidden ? 1500 : 450);
+  setTimeout(poll, document.hidden ? 1500 : 500);
+}
+async function fetchVideo(){
+  if (!cur.vid) return;
+  const v = await api('video', cur.vid); if (!v || v.video.id !== cur.vid) return;
+  V = v; updateVideo();
+  if (filesOpen) renderFiles();
 }
 
+// ---------- top bar ----------
 function renderTop(){
   const el = $('#engine'), t = $('#engineText');
   el.classList.remove('busy','bad','idle-empty');
   if (E.state === 'failed'){ el.classList.add('bad'); t.textContent = 'Engine stopped'; return; }
   if (E.state !== 'ready' || !S.media){ el.classList.add('busy'); t.textContent = E.state === 'restarting' ? 'Restarting the engine…' : 'Starting…'; return; }
   const busy = S.engine && S.engine !== 'Idle' || S.importing;
-  el.classList.toggle('busy', !!busy);
-  const left = S.files.filter(f => f.status==='queued').length;
   const ready = S.prep && S.prep.stage === 'ready';
-  t.textContent = S.importing ? 'Adding files…' :
-    busy ? S.engine + (left ? ` · ${left} waiting` : '') :
-    S.files.length ? (S.files.some(f=>f.status==='error') ? 'Done, with errors' : 'All files transcribed') :
-    ready ? `Ready · ${S.prep.device === 'cuda' ? 'GPU' : 'Processor'}` : 'Ready';
-  if (!busy && !S.files.length && !ready) el.classList.add('idle-empty');
+  el.classList.toggle('busy', !!busy);
+  const waiting = S.videos.reduce((a, v) => a + Math.max(0, v.working - 1), 0);
+  t.textContent = S.importing ? 'Adding files…' : busy ? S.engine + (waiting ? ` · ${waiting} waiting` : '')
+    : ready ? `Ready · ${S.prep.device === 'cuda' ? 'GPU' : S.prep.device === 'fake' ? 'Test mode' : 'Processor'}` : 'Ready';
+  if (!busy && !ready) el.classList.add('idle-empty');
 }
 
-function renderList(){
-  const fs = S.files;
-  const done = fs.filter(f => f.status === 'done').length;
-  const prog = fs.length ? fs.reduce((a,f) => a + (f.status==='done' ? 1 : f.status==='transcribing' ? f.progress : 0), 0) / fs.length : 0;
-  $('#overallBar').style.width = (prog*100) + '%';
-  const total = fs.reduce((a,f)=>a+(f.duration||0),0);
-  const failed = fs.filter(f => f.status === 'error').length, rb = $('#retryFailed');
-  rb.hidden = !failed; if (failed) rb.innerHTML = `${icon('retry')}Retry ${failed} failed`;
-  $('#sideSummary').textContent = fs.length ? `${done} of ${fs.length} transcribed · ${tc(total)} of media` : 'Nothing yet';
-  const key = /Downloading/.test(S.engine) + JSON.stringify(fs.map(f => [f.id,f.status,Math.round(f.progress*100),f.proxy_status,Math.round(f.proxy_progress*20)])) + sel;
-  if (key === lastListKey) return; lastListKey = key;
-  if (!fs.length){ $('#files').innerHTML = `<div class="side-empty">Files you add show up here.<br>Drop many at once, they are transcribed one after another.</div>`; return; }
-  $('#files').innerHTML = fs.map(f => {
-    const pct = f.status==='transcribing' ? f.progress : f.status==='done' ? 1 : 0;
-    const prev = f.proxy_status==='making' ? ` · preview ${Math.round(f.proxy_progress*100)}%` : '';
-    const isNew = !seenIds.has(f.id); seenIds.add(f.id);
-    return `<button class="file ${f.id===sel?'sel':''}${isNew?' new':''}" data-id="${f.id}" title="${esc(f.path)}">
-      <span class="kind${thumbOk[f.id]?' has-thumb':''}" ${thumbOk[f.id]?`style="background-image:url('${S.thumbs+f.id}')"`:''}>${icon(f.has_video?'video':'audio')}<span class="dur">${tc(f.duration)}</span></span>
-      <span class="name">${esc(f.name)}</span>
-      <span class="meta">${f.ext.slice(1).toUpperCase()}${f.vcodec==='hevc'?' · HEVC':''}${prev}</span>
-      <span>${chip(f)}</span>
-      ${f.status==='transcribing'||f.status==='loading' ? `<span></span><div class="bar"><span style="width:${pct*100}%"></span></div>` : ''}
-    </button>`;}).join('');
+// ---------- sidebar ----------
+function ringSVG(p){ const c = 2 * Math.PI * 7; return `<svg class="ring" viewBox="0 0 18 18"><circle class="bg" cx="9" cy="9" r="7"/><circle class="fg" cx="9" cy="9" r="7" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - p)}"/></svg>`; }
+function vidStatus(v){
+  if (v.working) return {cls:'work', ic:`<svg class="ic spin" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 1-9 9"/></svg>`, sub:`Transcribing ${Math.round((v.progress || 0) * 100)}%`};
+  if (v.failed) return {cls:'bad', ic:icon('alert'), sub:plural(v.failed, 'file') + ' failed'};
+  if (!v.files) return {cls:'', ic:ringSVG(0), sub:'No takes yet'};
+  if (!v.lines) return {cls:'', ic:ringSVG(0), sub:'No speech found'};
+  if (v.questions) return {cls:'warn', ic:icon('help'), sub:`${plural(v.questions, 'question')} · ${v.decided}/${v.lines} lines`};
+  if (v.decided >= v.lines) return v.reshoot ? {cls:'warn', ic:icon('camera'), sub:`Done · ${v.reshoot} to re-shoot`} : {cls:'ok', ic:icon('check'), sub:`Done · ${plural(v.lines, 'line')}`};
+  return {cls:'', ic:ringSVG(v.decided / v.lines), sub:`${v.decided} of ${plural(v.lines, 'line')} reviewed`};
 }
-$('#files').addEventListener('click', e => { const b = e.target.closest('.file'); if (b) select(+b.dataset.id); });
-
-// ---------- main pane ----------
-function loadThumbs(){
-  for (const f of S.files){
-    if (!f.has_video || f.id in thumbOk) continue;
-    thumbOk[f.id] = false;
-    const im = new Image();
-    im.onload = () => { thumbOk[f.id] = true; lastListKey = ''; renderList(); const v = $('#vid'); if (v && sel === f.id && v.tagName === 'VIDEO') v.poster = S.thumbs + f.id; };
-    im.onerror = () => { delete thumbOk[f.id]; setTimeout(() => { if (!(f.id in thumbOk)) loadThumbs(); }, 4000); };
-    im.src = S.thumbs + f.id;
+function vidRow(v){
+  const s = vidStatus(v);
+  const title = renaming && renaming.kind === 'video' && renaming.id === v.id
+    ? `<input class="rename" id="renameInput" value="${esc(v.title)}" dir="auto">` : `<span class="t" dir="auto">${esc(v.title)}</span>`;
+  return `<div class="vid ${v.id === cur.vid ? 'sel' : ''}" data-vid="${v.id}" draggable="true" role="button" tabindex="0" title="${esc(v.title)}">
+    <span class="st ${s.cls}">${s.ic}</span><span class="tx">${title}<span class="s">${esc(s.sub)}</span></span>
+    <button class="more" data-vmenu="${v.id}" title="More">${icon('more')}</button></div>`;
+}
+function renderTree(force=false){
+  const key = JSON.stringify([S.videos, S.groups, cur.vid, renaming]);
+  if (!force && key === treeKey) return; treeKey = key;
+  if (document.activeElement && document.activeElement.id === 'renameInput') return;   // don't wipe a rename in progress
+  const tree = $('#tree');
+  if (!S.videos.length && !S.groups.length){
+    tree.innerHTML = `<div class="side-empty">Your videos show up here.<br>Start one with <b>New video</b>, or drop recordings anywhere.</div>`; return;
   }
+  let h = '';
+  for (const g of S.groups){
+    const vs = S.videos.filter(v => v.group_id === g.id);
+    const nm = renaming && renaming.kind === 'group' && renaming.id === g.id ? `<input class="rename" id="renameInput" value="${esc(g.name)}" dir="auto">` : `<span class="nm" dir="auto">${esc(g.name)}</span>`;
+    h += `<div class="grp ${g.collapsed ? '' : 'open'}" data-gid="${g.id}" role="button" tabindex="0">
+      <svg class="ic chev" viewBox="0 0 24 24">${ICONS.chevron}</svg>${icon(g.collapsed ? 'folder' : 'stack', 'fold')}${nm}<span class="n">${vs.length || ''}</span>
+      <button class="more" data-gmenu="${g.id}" title="More">${icon('more')}</button></div>`;
+    if (!g.collapsed) h += `<div class="grp-body">${vs.map(vidRow).join('') || '<div class="grp-empty">Drag videos here</div>'}</div>`;
+  }
+  const loose = S.videos.filter(v => !v.group_id || !S.groups.some(g => g.id === v.group_id));
+  if (loose.length || S.groups.length) h += `<div class="label" data-ungroup="1">Videos</div>`;
+  h += loose.map(vidRow).join('');
+  tree.innerHTML = h;
+  const inp = $('#renameInput');
+  if (inp){ inp.focus(); inp.select(); }
 }
-const cur = () => S.files.find(f => f.id === sel);
-function select(id){ if (sel === id) return; sel = id; tr = {fid:id, segs:[], count:-1, status:null}; lastListKey=''; renderList(); renderMain(); }
+$('#tree').addEventListener('click', e => {
+  if (e.target.closest('#renameInput')) return;
+  const vm = e.target.closest('[data-vmenu]'), gm = e.target.closest('[data-gmenu]');
+  if (vm){ e.stopPropagation(); return videoMenu(+vm.dataset.vmenu, vm); }
+  if (gm){ e.stopPropagation(); return groupMenu(+gm.dataset.gmenu, gm); }
+  const v = e.target.closest('[data-vid]'); if (v) return openVideo(+v.dataset.vid);
+  const g = e.target.closest('[data-gid]');
+  if (g){ const gr = S.groups.find(x => x.id === +g.dataset.gid); gr.collapsed = gr.collapsed ? 0 : 1; renderTree(true); api('toggle_group', gr.id, gr.collapsed); }
+});
+$('#tree').addEventListener('dblclick', e => { const v = e.target.closest('[data-vid]'); if (v) startRename('video', +v.dataset.vid); const g = e.target.closest('[data-gid]'); if (g) startRename('group', +g.dataset.gid); });
+$('#tree').addEventListener('keydown', e => {
+  if (e.target.id === 'renameInput'){
+    if (e.key === 'Enter'){ e.preventDefault(); finishRename(true); }
+    if (e.key === 'Escape'){ e.preventDefault(); finishRename(false); }
+    e.stopPropagation(); return;
+  }
+  if (e.key === 'Enter' || e.key === ' '){ const v = e.target.closest('[data-vid]'); if (v){ e.preventDefault(); openVideo(+v.dataset.vid); } }
+});
+$('#tree').addEventListener('focusout', e => { if (e.target.id === 'renameInput') setTimeout(() => finishRename(true), 0); });
+function startRename(kind, id){ renaming = {kind, id}; renderTree(true); }
+async function finishRename(save){
+  const inp = $('#renameInput'); if (!renaming) return;
+  const r = renaming; renaming = null;
+  if (save && inp && inp.value.trim()){
+    const val = inp.value.trim();
+    if (r.kind === 'video'){ const v = S.videos.find(x => x.id === r.id); if (v) v.title = val; await api('rename_video', r.id, val); if (V && V.video.id === r.id){ V.video.title = val; vKey.head = ''; updateVideo(); } }
+    else { const g = S.groups.find(x => x.id === r.id); if (g) g.name = val; await api('rename_group', r.id, val); }
+  }
+  renderTree(true);
+}
+function videoMenu(id, anchor){
+  const v = S.videos.find(x => x.id === id); if (!v) return;
+  const items = [{ic:'pencil', label:'Rename', act:() => startRename('video', id)}, 'hr', {head:'Move to group'}];
+  for (const g of S.groups) items.push({ic: v.group_id === g.id ? 'check' : 'folder', label:g.name, on: v.group_id === g.id, act:() => api('move_video', id, g.id).then(poke)});
+  items.push({ic:'folderPlus', label:'New group…', act: async () => { const g = await api('create_group', 'New group'); await api('move_video', id, g); await poke(); startRename('group', g); }});
+  if (v.group_id) items.push({ic:'undo', label:'Remove from group', act:() => api('move_video', id, null).then(poke)});
+  items.push('hr', {ic:'trash', label:'Delete video', danger:true, act:() => confirmBox('Delete this video?',
+    `“${v.title}” and its review decisions are removed from TakeReview. Your recordings on disk are not touched.`, 'Delete video', async () => { await api('delete_video', id); if (cur.vid === id) openVideo(null); poke(); }, true)});
+  openMenu(anchor, items);
+}
+function groupMenu(id, anchor){
+  const g = S.groups.find(x => x.id === id); if (!g) return;
+  openMenu(anchor, [
+    {ic:'plus', label:'New video in this group', act: async () => { const vid = await api('create_video', null, id); await poke(); openVideo(vid); }},
+    {ic:'pencil', label:'Rename', act:() => startRename('group', id)},
+    'hr', {ic:'trash', label:'Delete group', danger:true, act:() => confirmBox('Delete this group?', `The group “${g.name}” goes away. Its videos stay and move back to the main list.`, 'Delete group', () => api('delete_group', id).then(poke), true)},
+  ]);
+}
+async function poke(){ try{ S = {...S, ...(await api('state'))}; treeKey = ''; renderTree(); }catch(e){} }
 
+// drag videos onto groups; drop recordings onto a video
+$('#tree').addEventListener('dragstart', e => { const v = e.target.closest('[data-vid]'); if (v){ e.dataTransfer.setData('text/tr-video', v.dataset.vid); e.dataTransfer.effectAllowed = 'move'; } });
+$('#tree').addEventListener('dragover', e => {
+  const types = [...e.dataTransfer.types]; const isVid = types.includes('text/tr-video'), isFiles = types.includes('Files');
+  document.querySelectorAll('.drop-ok').forEach(x => x.classList.remove('drop-ok'));
+  const t = isVid ? e.target.closest('[data-gid],[data-ungroup]') : isFiles ? e.target.closest('[data-vid]') : null;
+  if (t){ e.preventDefault(); t.classList.add('drop-ok'); e.dataTransfer.dropEffect = isVid ? 'move' : 'copy'; }
+  else if (isFiles) e.preventDefault();
+});
+$('#tree').addEventListener('dragleave', e => { if (!e.currentTarget.contains(e.relatedTarget)) document.querySelectorAll('.drop-ok').forEach(x => x.classList.remove('drop-ok')); });
+$('#tree').addEventListener('drop', async e => {
+  e.preventDefault(); e.stopPropagation(); endDrag();
+  document.querySelectorAll('.drop-ok').forEach(x => x.classList.remove('drop-ok'));
+  const vid = e.dataTransfer.getData('text/tr-video');
+  if (vid){
+    const g = e.target.closest('[data-gid]'), u = e.target.closest('[data-ungroup]');
+    if (g){ await api('move_video', +vid, +g.dataset.gid); const gr = S.groups.find(x => x.id === +g.dataset.gid); if (gr && gr.collapsed){ gr.collapsed = 0; api('toggle_group', gr.id, 0); } }
+    else if (u) await api('move_video', +vid, null);
+    return poke();
+  }
+  if (!D) return noDesk();
+  const paths = D.pathsOf(e.dataTransfer.files); const row = e.target.closest('[data-vid]');
+  addPaths(row ? +row.dataset.vid : null, paths);
+});
+
+$('#newVideo').onclick = () => newVideo();
+$('#newGroup').onclick = async () => { const g = await api('create_group', 'New group'); await poke(); startRename('group', g); };
+async function newVideo(){
+  // An empty "New video" already exists? Reuse it instead of stacking empties, like a chat app.
+  const empty = S.videos.find(v => !v.files && v.title === 'New video');
+  const id = empty ? empty.id : await api('create_video');
+  await poke(); openVideo(id);
+}
+
+// ---------- main area ----------
+function openVideo(id){
+  if (cur.vid === id && V) return;
+  stopPlayer(); cur = {vid:id, line:null, take:null}; store.set('tr.vid', id);
+  V = null; vKey = {}; lastRev = -1; filter = 'all'; treeKey = ''; renderTree(); renderMain();
+  if (id) fetchVideo();
+}
 function engineCard(){
   if (E.state === 'failed') return `<div class="center"><div class="setup"><div class="top"><span class="badge" style="background:var(--bad-soft);color:var(--bad)">${icon('alert')}</span>
-    <div><h1>The engine stopped</h1><p>The part of TakeReview that transcribes could not start. Your files and transcripts are safe.</p></div></div>
+    <div><h1>The engine stopped</h1><p>The part of TakeReview that transcribes could not start. Your videos and decisions are safe.</p></div></div>
     <div class="logbox" style="height:140px;margin-bottom:16px">${esc(E.error || 'No details.')}</div>
     <div class="row"><button class="btn primary" id="eRestart">${icon('retry')}Start it again</button><button class="btn" id="eLogs">${icon('folder')}Open log folder</button></div></div></div>`;
   return `<div class="center"><div class="setup" style="text-align:center"><div class="badge" style="margin:0 auto 14px">${icon('spark')}</div>
-    <h1>${E.state === 'restarting' ? 'Restarting the engine…' : 'Starting TakeReview…'}</h1><p class="mute" style="color:var(--muted);margin-top:6px">This takes a few seconds.</p>
+    <h1>${E.state === 'restarting' ? 'Restarting the engine…' : 'Starting TakeReview…'}</h1><p style="color:var(--muted);margin-top:6px">This takes a few seconds.</p>
     <div class="bar" style="margin-top:18px"><span class="indet"></span></div></div></div>`;
 }
 function setupCard(){
-  const p = S.prep; if (!p || !['downloading'].includes(p.stage)) return '';
+  const p = S.prep; if (!p || p.stage !== 'downloading') return '';
   const pct = (a,b) => b ? Math.min(100, a/b*100) : 0;
   const row = (ic, label, a, b) => `<div class="dl ${b && a>=b ? 'ok' : ''}"><b>${icon(b && a>=b ? 'check' : ic)}${label}</b><span class="n">${b && a>=b ? 'Done' : `${(a/1000).toFixed(2)} of ${(b/1000).toFixed(1)} GB`}</span><div class="bar"><span style="width:${pct(a,b)}%"></span></div></div>`;
   return `<div class="setup" id="setupCard"><div class="top"><span class="badge">${icon('download')}</span><div><h1>Getting ready, one time only</h1>
     <p>TakeReview is downloading what it needs to transcribe on this computer. Next time it starts instantly.</p></div></div>
     ${p.model_total_mb ? row('mic', ({'ivrit-turbo':'Hebrew speech model','small':'Light speech model'})[p.model] || 'Speech model', p.model_mb, p.model_total_mb) : ''}
     ${p.gpu_total_mb ? row('spark', 'GPU speed-up (NVIDIA)', p.gpu_mb, p.gpu_total_mb) : ''}
-    <p class="foot">${icon('info')}You can already add files. They start as soon as this finishes. Nothing you record is uploaded.</p></div>`;
+    <p class="foot">${icon('info')}You can already add recordings. They start as soon as this finishes. Nothing is uploaded.</p></div>`;
 }
+const TYPES = `<div class="types">${['MP4','MOV · iPhone','MKV','WAV','MP3','M4A'].map(t=>`<span>${t}</span>`).join('')}</div>`;
 function renderMain(){
-  stopPlayer(); wordEls = []; lastOn = null;
+  stopPlayer(); vKey = {};
+  const m = $('#main');
   if (E.state !== 'ready' || !S.media){
-    $('#main').innerHTML = engineCard();
+    m.innerHTML = engineCard();
     if ($('#eRestart')) $('#eRestart').onclick = () => D && D.restartEngine();
     if ($('#eLogs')) $('#eLogs').onclick = async () => D && D.openFolder((await D.info()).logDir);
     return;
   }
-  const f = cur();
-  if (!f){ $('#main').innerHTML = emptyHTML(); wireEmpty(); return; }
-  $('#main').innerHTML = `<div class="wrap">
-    <div class="head"><div class="t"><h1 dir="auto">${esc(f.name)}</h1><div class="sub" id="sub"></div></div>
-      <div class="acts">
-        <button class="icon-btn ghost" id="aRetry" title="Transcribe again">${icon('retry')}</button>
-        <button class="icon-btn ghost" id="aReveal" title="Show in folder">${icon('reveal')}</button>
-        <button class="icon-btn ghost" id="aRemove" title="Remove from list (the file on disk stays)">${icon('x')}</button>
-      </div></div>
-    <div id="playerBox"></div>
-    <div id="trBox"></div></div>
-`;
-  $('#aRetry').onclick = () => confirmBox('Transcribe this file again?', 'The current transcript of this file will be replaced.', 'Transcribe again', () => api('retry', f.id).then(()=>{ tr.count=-1; }));
-  $('#aReveal').onclick = () => D ? D.show(f.path) : noDesk();
-  $('#aRemove').onclick = () => confirmBox('Remove from the list?', `“${f.name}” is only removed from TakeReview. The original file on your disk is not touched.`, 'Remove', () => api('remove_file', f.id));
-  mountPlayer(f); refreshMain(true);
+  if (!cur.vid){
+    m.innerHTML = `<div class="center" id="start">${setupCard()}<div class="drop">
+      <div class="big">${icon('film')}</div><h1>Start a new video</h1>
+      <p>Drop all the raw recordings of one piece of copy: one long take or many clips.<br>TakeReview finds every line, groups the repeats, and lets you keep the best take.</p>
+      <div class="row"><button class="btn primary" id="sFiles">${icon('filePlus')}Choose recordings</button><button class="btn" id="sFolder">${icon('folder')}Choose a folder</button></div>${TYPES}</div>
+      <div class="steps"><div><b>${icon('download')}Drop takes</b><span>Videos or audio, now or later. Everything stays on this computer.</span></div>
+      <div><b>${icon('list')}Read the copy</b><span>Each sentence once, with all its takes side by side.</span></div>
+      <div><b>${icon('check')}Keep the best</b><span>One key per line. Mark lines to re-shoot.</span></div></div></div>`;
+    $('#sFiles').onclick = () => pickFiles(null); $('#sFolder').onclick = () => pickFolder(null);
+    return;
+  }
+  m.innerHTML = `<div class="vhead" id="vhead"></div><div id="vbody" style="flex:1;min-height:0;display:flex;flex-direction:column"></div>`;
+  if (V) updateVideo();
+  else $('#vhead').innerHTML = `<div class="vh-row" style="padding-bottom:16px"><div class="skel-ln" style="width:340px"><b></b></div></div>`;
+}
+function refreshStart(){
+  const sc = setupCard(), box = $('#setupCard'), start = $('#start');
+  if (!start) return;
+  if (box && sc) box.outerHTML = sc; else if (!!box !== !!sc) renderMain();
 }
 
-let player = {el:null, f:null, proxyState:null};
-function stopPlayer(){ const v = player.el; if (v){ v.ontimeupdate = v.onplay = v.onpause = v.onerror = null; v.pause(); v.removeAttribute('src'); v.load(); } player.el = null; }
-function mountPlayer(f){
-  stopPlayer(); player.f = f; player.proxyState = f.proxy_status;
-  const box = $('#playerBox');
+// ---------- the open video ----------
+const lineState = l => ({ q: l.takes.some(t => t.ask), st: l.status });
+function visibleLines(){
+  const L = V.lines.filter(l => l.kind === 'line');
+  return L.filter(l => filter === 'all' || (filter === 'open' && l.status === 'open') || (filter === 'kept' && l.status === 'approved')
+    || (filter === 'reshoot' && l.status === 'reshoot') || (filter === 'q' && lineState(l).q));
+}
+function counts(){
+  const L = V.lines.filter(l => l.kind === 'line');
+  return { all:L.length, open:L.filter(l => l.status === 'open').length, kept:L.filter(l => l.status === 'approved').length,
+           reshoot:L.filter(l => l.status === 'reshoot').length, q:L.filter(l => lineState(l).q).length };
+}
+function updateVideo(){
+  if (!V || !$('#vhead')) return;
+  // keep a valid selection
+  const all = V.lines;
+  if (!all.some(l => l.id === cur.line)){
+    const firstOpen = V.lines.find(l => l.kind === 'line' && l.status === 'open') || V.lines.find(l => l.kind === 'line');
+    cur.line = firstOpen ? firstOpen.id : null; cur.take = null;
+  }
+  if (filter !== 'all'){
+    const vis = visibleLines();
+    if (vis.length && !vis.some(l => l.id === cur.line)){ cur.line = vis[0].id; cur.take = null; }
+  }
+  const line = all.find(l => l.id === cur.line);
+  if (line && !line.takes.some(t => t.id === cur.take)) cur.take = defaultTake(line);
+  const k = {
+    head: JSON.stringify([V.video.title, counts(), V.files.map(f => [f.id, f.status, Math.round(f.progress * 50), f.proxy_status]), filter, S.prep && S.prep.stage, S.prep && [S.prep.model_mb, S.prep.gpu_mb], S.engine]),
+    body: !V.files.length ? 'empty' : 'review',
+  };
+  if (k.head !== vKey.head){ vKey.head = k.head; renderHead(); applyLayout(); }
+  if (k.body !== vKey.body){ vKey.body = k.body; vKey.copy = vKey.pane = ''; renderBody(); }
+  if (k.body === 'review'){
+    const ck = JSON.stringify([V.lines.map(l => [l.id, l.kind, l.text, l.status, l.takes.length, lineState(l).q, l.fresh, !!l.note]), cur.line, filter, showAsides, V.files.map(f => f.status)]);
+    if (ck !== vKey.copy){ vKey.copy = ck; renderCopy(); }
+    const pk = JSON.stringify([line, cur.take, V.files.map(f => [f.id, f.proxy_status, f.verdict])]);
+    if (pk !== vKey.pane){ vKey.pane = pk; renderPane(); }
+  }
+}
+function renderHead(){
+  const c = counts(), v = V.video;
+  const working = V.files.filter(f => ['queued','loading','transcribing'].includes(f.status));
+  const failed = V.files.filter(f => f.status === 'error');
+  const decided = c.kept + c.reshoot;
+  let strip = '';
+  if (S.prep && S.prep.stage === 'downloading' && working.length){
+    const p = S.prep, tot = (p.model_total_mb || 0) + (p.gpu_total_mb || 0), got = (p.model_mb || 0) + (p.gpu_mb || 0);
+    strip = `<div class="working">${icon('download')}<span>Getting ready, one time only</span><div class="bar"><span style="width:${tot ? got / tot * 100 : 0}%"></span></div><span class="sub">${(got/1000).toFixed(1)} of ${(tot/1000).toFixed(1)} GB</span></div>`;
+  } else if (working.length){
+    const now = working.find(f => f.status !== 'queued') || working[0];
+    const pct = Math.round((now.progress || 0) * 100);
+    const label = now.status === 'loading' ? 'Loading the speech model' : now.status === 'queued' ? 'Waiting to transcribe' : `Listening to ${now.name}`;
+    strip = `<div class="working"><svg class="ic spin" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 1-9 9"/></svg><span dir="auto">${esc(label)}</span><div class="bar"><span style="width:${pct}%"></span></div><span class="sub">${pct}%${working.length > 1 ? ` · ${working.length - 1} more waiting` : ''}</span></div>`;
+  } else if (failed.length){
+    strip = `<div class="working" style="background:var(--bad-soft);color:var(--bad)">${icon('alert')}<span>${plural(failed.length, 'recording')} could not be transcribed</span><button class="btn small" id="hRetry">${icon('retry')}Try again</button><button class="btn small" id="hFiles2">See files</button></div>`;
+  }
+  const chip = (id, cls, ic, label, n) => `<button class="chip ${cls} ${filter === id ? 'on' : ''}" data-filter="${id}">${icon(ic)}${label} ${n}</button>`;
+  $('#vhead').innerHTML = `<div class="vh-row">
+      <button class="icon-btn ghost tgl" id="tCopy">${icon('panelCopy')}</button>
+      <div class="vh-title">${renaming && renaming.kind === 'title' ? `<input id="titleInput" value="${esc(v.title)}" dir="auto">` : `<h1 id="vTitle" dir="auto" title="Rename">${esc(v.title)}</h1>`}</div>
+      <button class="btn" id="hFiles" title="Recordings in this video">${icon('film')}${plural(V.files.length, 'recording')}</button>
+      <button class="btn primary" id="hAdd" title="Add more takes">${icon('plus')}Add takes</button>
+      <button class="icon-btn ghost" id="hMore" title="More">${icon('more')}</button></div>
+    <div class="stats">${c.all ? chip('all', '', 'list', 'All', c.all) + chip('open', '', 'ring', 'To review', c.open) + chip('kept', 'ok', 'check', 'Kept', c.kept)
+      + (c.reshoot || filter === 'reshoot' ? chip('reshoot', 'warn', 'camera', 'Re-shoot', c.reshoot) : '') + (c.q || filter === 'q' ? chip('q', 'info', 'help', 'Questions', c.q) : '')
+      : `<span class="chip">${icon('list')}No lines yet</span>`}
+      ${c.all ? `<span class="mute" style="margin-inline-start:auto;font-weight:700;font-size:.88em">${decided} of ${c.all} decided</span>` : ''}</div>
+    ${strip}<div class="vbar"><span style="width:${c.all ? decided / c.all * 100 : 0}%"></span></div>`;
+  $('#vhead').querySelectorAll('[data-filter]').forEach(b => b.onclick = () => { filter = b.dataset.filter; vKey.head = ''; updateVideo(); });
+  if ($('#vTitle')) $('#vTitle').onclick = () => { renaming = {kind:'title'}; vKey.head = ''; updateVideo(); const i = $('#titleInput'); i.focus(); i.select(); };
+  const ti = $('#titleInput');
+  if (ti){
+    const done = async save => { if (!renaming) return; renaming = null; if (save && ti.value.trim()){ V.video.title = ti.value.trim(); await api('rename_video', V.video.id, V.video.title); poke(); } vKey.head = ''; updateVideo(); };
+    ti.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); };
+    ti.onblur = () => done(true);
+  }
+  $('#hAdd').onclick = () => pickFiles(V.video.id);
+  $('#hFiles').onclick = openFiles; if ($('#hFiles2')) $('#hFiles2').onclick = openFiles;
+  if ($('#hRetry')) $('#hRetry').onclick = () => api('retry_failed');
+  $('#hMore').onclick = e => openMenu(e.currentTarget, [
+    {ic:'check', label:'Keep every line that has one take', act: async () => { const n = await api('keep_singles', V.video.id); toast('check', n ? `Kept ${plural(n, 'single take')}` : 'No lines with a single take to keep'); fetchVideo(); }},
+    {ic:'folder', label:'Add a folder of takes', act:() => pickFolder(V.video.id)},
+    {ic:'pencil', label:'Rename', act:() => $('#vTitle').click()},
+    'hr', {ic:'trash', label:'Delete video', danger:true, act:() => confirmBox('Delete this video?', `“${V.video.title}” and its review decisions are removed from TakeReview. Your recordings on disk are not touched.`, 'Delete video', async () => { await api('delete_video', V.video.id); openVideo(null); poke(); }, true)},
+  ]);
+}
+function renderBody(){
+  stopPlayer();
+  const b = $('#vbody');
+  if (vKey.body === 'empty'){
+    b.innerHTML = `<div class="center">${setupCard()}<div class="drop"><div class="big">${icon('download')}</div><h1>Drop the takes for this video</h1>
+      <p>One long recording or many clips, in any order. You can add more later:<br>new takes join the same copy, and new sentences are added where they belong.</p>
+      <div class="row"><button class="btn primary" id="bFiles">${icon('filePlus')}Choose recordings</button><button class="btn" id="bFolder">${icon('folder')}Choose a folder</button></div>${TYPES}</div></div>`;
+    $('#bFiles').onclick = () => pickFiles(V.video.id); $('#bFolder').onclick = () => pickFolder(V.video.id);
+    return;
+  }
+  b.innerHTML = `<div class="review"><div class="copy" id="copy"></div><div class="takes" id="pane"><div id="pHead"></div><div id="pbox"></div><div id="pList"></div></div></div>`;
+}
+
+// ----- the copy (left column) -----
+const statusIcon = l => l.status === 'approved' ? icon('check') : l.status === 'reshoot' ? icon('camera') : lineState(l).q ? `<span class="sti q">${icon('help')}</span>` : icon('ring');
+function lineRow(l, no){
+  const n = l.takes.filter(t => !t.rejected).length;
+  const q = lineState(l).q;
+  return `<button class="ln ${l.status} ${l.kind === 'aside' ? 'aside' : ''} ${l.id === cur.line ? 'sel' : ''}" data-line="${l.id}">
+    <span class="no">${no}</span><span class="tx" dir="${dirOf(l.text)}">${esc(l.text)}</span>
+    <span class="meta">${l.fresh ? '<span class="fresh">New take</span>' : ''}${l.note ? `<span class="note-ic" title="${esc(l.note)}">${icon('note')}</span>` : ''}
+      <span class="cnt ${l.takes.length > 1 ? 'many' : ''}" title="${plural(l.takes.length, 'take')}">×${l.takes.length}</span>
+      <span class="sti ${q && l.status === 'open' ? 'q' : ''}">${q && l.status === 'open' ? icon('help') : statusIcon(l)}</span></span></button>`;
+}
+function renderCopy(){
+  const box = $('#copy'); if (!box) return;
+  const scroll = box.scrollTop;
+  const lines = V.lines.filter(l => l.kind === 'line'), asides = V.lines.filter(l => l.kind === 'aside');
+  const vis = visibleLines(); const no = new Map(lines.map((l, i) => [l.id, i + 1]));
+  const working = V.files.some(f => ['queued','loading','transcribing'].includes(f.status));
+  let h = vis.map(l => lineRow(l, no.get(l.id))).join('');
+  if (!lines.length && working) h = `<div class="copy-empty">${icon('wave')}<br>Listening to your recordings…<br>Lines appear here as each recording is transcribed.</div>`;
+  else if (!lines.length) h = `<div class="copy-empty">No speech was found in these recordings.</div>`;
+  else if (!vis.length) h = `<div class="copy-empty">No lines here. <button class="btn small" data-filter-all>Show all lines</button></div>`;
+  if (working) h += Array.from({length: lines.length ? 2 : 4}, (_, i) => `<div class="skel-ln"><b style="width:20px"></b><div class="l"><b style="width:${68 + (i * 23) % 26}%"></b>${i % 2 ? '' : '<b style="width:42%"></b>'}</div></div>`).join('');
+  if (asides.length && filter === 'all'){
+    h += `<button class="asides-h ${showAsides ? 'open' : ''}" id="asidesH"><svg class="ic chev" viewBox="0 0 24 24">${ICONS.chevron}</svg>Off-script (${asides.length}) <span style="font-weight:600">· said between takes, not part of the copy</span></button>`;
+    if (showAsides) h += asides.map(l => lineRow(l, '·')).join('');
+  }
+  box.innerHTML = h; box.scrollTop = scroll;
+  // Mostly-Hebrew copy reads right to left: numbers on the right, status on the left.
+  const rtl = lines.filter(l => isHeb(l.text)).length > lines.length / 2;
+  box.dir = rtl ? 'rtl' : 'ltr'; const pane = $('#pane'); if (pane) pane.dir = box.dir;
+  const sel = box.querySelector('.ln.sel'); if (sel && keyNav){ sel.scrollIntoView({block:'nearest'}); keyNav = false; }
+  if ($('#asidesH')) $('#asidesH').onclick = () => { showAsides = !showAsides; vKey.copy = ''; updateVideo(); };
+  const fa = box.querySelector('[data-filter-all]'); if (fa) fa.onclick = () => { filter = 'all'; vKey.head = ''; updateVideo(); };
+}
+$('#main').addEventListener('click', e => { const ln = e.target.closest('[data-line]'); if (ln) selectLine(+ln.dataset.line); });
+let keyNav = false;
+function selectLine(id){
+  if (cur.line === id) return;
+  cur.line = id; const l = V.lines.find(x => x.id === id); cur.take = l ? defaultTake(l) : null;
+  updateVideo();
+}
+function defaultTake(l){
+  const k = l.takes.find(t => t.id === l.keep_take_id) || l.takes.find(t => t.ask) || l.takes.find(t => !t.rejected) || l.takes[0];
+  return k ? k.id : null;
+}
+
+// ----- the takes of one line (right column) -----
+const fileOf = id => V.files.find(f => f.id === id) || {};
+function hintChips(t){
+  const h = t.hints || {}, out = [];
+  if (h.false_start) out.push(['w', 'scissors', 'False start']);
+  if (h.clipped) out.push(['w', 'scissors', 'Cut off at the end']);
+  if (h.stumble) out.push(['w', 'alert', h.stumble > 1 ? `${h.stumble} stumbles` : 'Stumble']);
+  if (h.fillers) out.push(['w', 'wave', plural(h.fillers, 'filler word')]);
+  if (h.pause) out.push([h.pause >= 1 ? 'w' : '', 'pauseGap', `${h.pause} s pause`]);
+  if (h.unsure) out.push(['q', 'help', plural(h.unsure, 'unclear word')]);
+  if (h.pace && (h.pace > 3.8 || h.pace < 1.8)) out.push(['', 'gauge', h.pace > 3.8 ? 'Fast' : 'Slow']);
+  return out.map(([c, i, l]) => `<span class="hint ${c}">${icon(i)}${esc(l)}</span>`).join('');
+}
+function renderPane(){
+  const ph = $('#pHead'), pl = $('#pList'); if (!ph) return;
+  const l = V.lines.find(x => x.id === cur.line);
+  if (!l){
+    stopPlayer(); $('#pbox').innerHTML = '';
+    const c = counts();
+    ph.innerHTML = c.all && !c.open && !c.q ? `<div class="done-card"><div class="big">${icon('check')}</div><h2>Every line is decided</h2>
+      <p>${c.kept} kept${c.reshoot ? `, ${c.reshoot} to re-shoot` : ''}. Add more takes any time; new ones show up here.</p></div>`
+      : `<div class="done-card"><div class="big" style="background:var(--accent-soft);color:var(--accent)">${icon('list')}</div><h2>Pick a line</h2><p>Its takes show up here.</p></div>`;
+    pl.innerHTML = ''; return;
+  }
+  const lines = V.lines.filter(x => x.kind === 'line'), idx = lines.findIndex(x => x.id === l.id);
+  const t = l.takes.find(x => x.id === cur.take) || l.takes[0];
+  const pill = l.status === 'approved' ? `<span class="pill ok">${icon('check')}Kept</span>` : l.status === 'reshoot' ? `<span class="pill warn">${icon('camera')}Re-shoot</span>` : `<span class="pill open">${icon('ring')}To review</span>`;
+  ph.innerHTML = `<div class="lh"><div class="t"><div class="k">${l.kind === 'aside' ? 'Off-script' : `Line ${idx + 1} of ${lines.length}`} ${pill}</div>
+      <h2 dir="${dirOf(l.text)}" class="selectable">${esc(l.text)}</h2></div>
+    <div class="acts"><button class="icon-btn" id="lPrev" title="Previous line" ${idx <= 0 ? 'disabled' : ''}>${icon('chevron')}</button><button class="icon-btn" id="lNext" title="Next line">${icon('chevron')}</button></div></div>
+    ${t && t.ask ? `<div class="question">${icon('help')}<div class="q"><b>Is take ${l.takes.indexOf(t) + 1} this same line?</b><span>It sounds close but not the same. Tell TakeReview so it groups this right.</span></div>
+      <button class="btn small ok" id="qYes">${icon('check')}Same line</button><button class="btn small" id="qNo">${icon('plus')}It's a new line</button></div>` : ''}`;
+  $('#lPrev').querySelector('.ic').style.transform = 'rotate(-90deg)'; $('#lNext').querySelector('.ic').style.transform = 'rotate(90deg)';
+  $('#lPrev').onclick = () => moveLine(-1); $('#lNext').onclick = () => moveLine(1);
+  if ($('#qYes')) $('#qYes').onclick = () => answer(t.id, true);
+  if ($('#qNo')) $('#qNo').onclick = () => answer(t.id, false);
+  if (t) mountPlayer(t, l); else stopPlayer();
+  // reference for highlighting differences: the kept take, else the first usable one
+  const keep = l.takes.find(x => x.id === l.keep_take_id);
+  const usable = l.takes.filter(x => !x.rejected);
+  const refFor = x => { const r = keep && keep.id !== x.id ? keep : usable.find(y => y.id !== x.id); return l.takes.length > 1 && r ? r.text : null; };
+  pl.innerHTML = l.takes.map((x, i) => {
+    const f = fileOf(x.file_id), kept = x.id === l.keep_take_id;
+    return `<div class="take ${x.id === cur.take ? 'focus' : ''} ${kept ? 'kept' : ''} ${x.rejected ? 'rejected' : ''}" data-take="${x.id}">
+      <span class="no">${i + 1}</span>
+      <div class="body"><div class="src">${icon(f.has_video ? 'film' : 'mic')}<b dir="auto" title="${esc(f.name)}">${esc(f.name)}</b><span>${tc(x.start, true)} – ${tc(x.end, true)}</span><span>· ${(x.end - x.start).toFixed(1)} s</span>${f.verdict === 'bad' ? '<span class="hint w">Bad file</span>' : ''}</div>
+        <div class="tt selectable" dir="${dirOf(x.text)}">${diffHTML(x.text, refFor(x))}</div>
+        <div class="hints">${x.ask ? `<span class="hint q">${icon('help')}Not sure it's this line</span>` : ''}${hintChips(x)}</div></div>
+      <div class="tb">${kept ? `<span class="label-kept">${icon('check')}Kept</span><button class="icon-btn ghost" data-unkeep="${x.id}" title="Undo keep">${icon('undo')}</button>`
+        : x.rejected ? `<button class="btn small" data-unreject="${x.id}">${icon('undo')}Undo reject</button>`
+        : `<button class="btn small ok" data-keep="${x.id}" title="Keep this take">${icon('check')}Keep</button><button class="icon-btn" data-reject="${x.id}" title="Reject">${icon('x')}</button>`}</div></div>`;
+  }).join('') + `<div class="row" style="margin-top:14px">
+      <button class="btn ${l.status === 'reshoot' ? '' : ''}" id="lReshoot" title="No good version, needs a re-shoot">${icon('camera')}${l.status === 'reshoot' ? 'Undo re-shoot' : 'Needs re-shoot'}</button>
+      <button class="btn" id="lNote" title="Add a note">${icon('note')}${l.note ? 'Edit note' : 'Add note'}</button></div>
+    <div class="note" id="noteBox" ${l.note ? '' : 'hidden'}><label>${icon('note')}Note for this line</label><textarea id="noteText" dir="auto" placeholder="For example: more energy, slower on the product name">${esc(l.note || '')}</textarea></div>`;
+  $('#lReshoot').onclick = () => reshoot(l);
+  $('#lNote').onclick = () => { $('#noteBox').hidden = false; $('#noteText').focus(); };
+  const nt = $('#noteText');
+  nt.onblur = () => { if ((l.note || '') !== nt.value.trim()) api('note', l.id, nt.value).then(fetchVideo); };
+  nt.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape') nt.blur(); };
+}
+$('#main').addEventListener('click', e => {
+  const b = e.target.closest('[data-keep],[data-reject],[data-unreject],[data-unkeep]');
+  if (b){ e.stopPropagation();
+    if (b.dataset.keep) return keepTake(+b.dataset.keep);
+    if (b.dataset.reject) return rejectTake(+b.dataset.reject, true);
+    if (b.dataset.unreject) return rejectTake(+b.dataset.unreject, false);
+    if (b.dataset.unkeep) return api('reopen', cur.line).then(fetchVideo);
+  }
+  const card = e.target.closest('[data-take]');
+  if (card && !e.target.closest('.selectable')){ const id = +card.dataset.take; if (cur.take === id) togglePlay(); else { cur.take = id; vKey.pane = ''; updateVideo(); playTake(); } }
+});
+
+// ----- decisions -----
+async function keepTake(id){
+  const l = V.lines.find(x => x.id === cur.line); if (!l) return;
+  await api('keep', l.id, id); toast('check', 'Kept', null, null, 900);
+  await fetchVideo(); nextOpenLine();
+}
+async function rejectTake(id, on){
+  await api('reject', id, on); await fetchVideo();
+  const l = V.lines.find(x => x.id === cur.line);
+  if (on && l){
+    const left = l.takes.filter(t => !t.rejected);
+    if (!left.length) toast('camera', 'Every take of this line is rejected', 'Mark for re-shoot', () => reshoot(l), 5000);
+    else if (cur.take === id){ cur.take = left[0].id; vKey.pane = ''; updateVideo(); }
+  }
+}
+async function reshoot(l){ await api('reshoot', l.id, l.status !== 'reshoot'); const was = l.status; await fetchVideo(); if (was !== 'reshoot') nextOpenLine(); }
+async function answer(takeId, same){ await api('answer', takeId, same); toast(same ? 'check' : 'plus', same ? 'Grouped with this line' : 'Made it a line of its own', null, null, 1500); fetchVideo(); }
+function nextOpenLine(){
+  const vis = visibleLines().length ? visibleLines() : V.lines.filter(l => l.kind === 'line');
+  const i = vis.findIndex(l => l.id === cur.line);
+  const next = vis.slice(i + 1).find(l => l.status === 'open') || vis.find(l => l.status === 'open');
+  if (next){ keyNav = true; selectLine(next.id); }
+  else { vKey.pane = ''; updateVideo(); }
+}
+function moveLine(d){
+  const vis = visibleLines(); if (!vis.length) return;
+  const i = vis.findIndex(l => l.id === cur.line), n = vis[Math.max(0, Math.min(vis.length - 1, i + d))];
+  if (n){ keyNav = true; selectLine(n.id); }
+}
+function moveTake(d){
+  const l = V.lines.find(x => x.id === cur.line); if (!l) return;
+  const i = l.takes.findIndex(t => t.id === cur.take), n = l.takes[Math.max(0, Math.min(l.takes.length - 1, i + d))];
+  if (n && n.id !== cur.take){ cur.take = n.id; vKey.pane = ''; updateVideo(); playTake(); }
+}
+
+// ----- clip player -----
+const P = {el:null, fileId:null, take:null, src:''};
+function stopPlayer(){ const v = P.el; if (v){ v.ontimeupdate = v.onplay = v.onpause = v.onloadedmetadata = v.onerror = null; v.pause(); v.removeAttribute('src'); v.load(); } P.el = null; P.fileId = null; P.take = null; P.src = ''; }
+function mountPlayer(t, l){
+  const f = fileOf(t.file_id), box = $('#pbox'); if (!box) return;
   const waiting = f.proxy_status === 'queued' || f.proxy_status === 'making';
-  const failed = f.proxy_status === 'error';
   const src = S.media + f.id + '?v=' + f.proxy_status;
-  if (f.has_video){
-    box.innerHTML = `<div class="player" id="pl"><video id="vid" preload="metadata" ${thumbOk[f.id]?`poster="${S.thumbs+f.id}"`:''} ${waiting?'':`src="${src}"`}></video>
-      ${waiting ? `<div class="overlay">${icon('film')}<h3>Preparing a smooth preview</h3><p>iPhone HEVC and MKV files get a light copy so they play instantly.<br>Your original stays untouched.</p><div class="bar"><span style="width:${f.proxy_progress*100}%"></span></div></div>`
-       : `<button class="big-play" id="bigPlay" title="Play (Space)">${icon('play')}</button>`}
-      ${failed ? `<div class="overlay" style="inset:auto 0 0 0;background:none;justify-content:flex-end"><button class="btn" id="pRetry">${icon('retry')}Preview failed. Try again</button></div>` : ''}</div>`;
-  } else {
-    const bars = Array.from({length:64},(_,i)=>`<i style="height:${18+Math.abs(Math.sin(i*1.7)*Math.cos(i*.33))*52}px"></i>`).join('');
-    box.innerHTML = `<div class="player audio" id="pl"><audio id="vid" preload="metadata" ${waiting?'':`src="${src}"`}></audio><div class="wave-art">${bars}</div>
-      ${waiting ? `<div class="overlay"><p>Preparing audio preview…</p></div>` : `<button class="big-play" id="bigPlay">${icon('play')}</button>`}</div>`;
-  }
-  box.insertAdjacentHTML('beforeend', `<div class="controls"><button class="icon-btn" id="pp" title="Play / pause (Space)">${icon('play')}</button>
-    <div class="scrub" id="scrub"><span id="scrubFill" style="width:0"></span></div><span class="tc" id="ptc">0:00 / ${tc(f.duration)}</span>
-    <span class="keys"><span><kbd>Space</kbd>Play</span><span><kbd>←</kbd><kbd>→</kbd>5 s</span><span><kbd>↑</kbd><kbd>↓</kbd>Files</span></span></div>`);
-  const v = $('#vid'); player.el = v;
-  const toggle = () => v.src && (v.paused ? v.play() : v.pause());
-  $('#pp').onclick = toggle; $('#pp').disabled = !v.getAttribute('src'); if ($('#bigPlay')) $('#bigPlay').onclick = toggle;
-  if ($('#pRetry')) $('#pRetry').onclick = () => api('retry_preview', f.id);
-  v.onclick = toggle;
-  v.onplay = v.onpause = () => { $('#pl').classList.toggle('playing', !v.paused); $('#pp').innerHTML = icon(v.paused?'play':'pause'); };
-  v.ontimeupdate = () => { const d = v.duration || f.duration; $('#scrubFill').style.width = (v.currentTime/d*100)+'%';
-    $('#ptc').textContent = `${tc(v.currentTime)} / ${tc(d)}`; highlight(v.currentTime); };
-  v.onerror = () => { if (v.getAttribute('src')) showAlert({kind:'error', title:'This file cannot be played here', body:'The transcript still works. Turn on “Make smooth previews” in Settings, or check the Log.'}); };
-  $('#scrub').onclick = e => { if (!v.src) return; const r = e.currentTarget.getBoundingClientRect(); v.currentTime = (e.clientX-r.left)/r.width*(v.duration||f.duration); };
+  P.take = t;
+  if (P.el && P.fileId === f.id && P.src === src && !waiting){ seekStart(); updTag(l); return; }
+  stopPlayer(); P.take = t;
+  const bars = Array.from({length:56},(_,i)=>`<i style="height:${16+Math.abs(Math.sin(i*1.7)*Math.cos(i*.33))*44}px"></i>`).join('');
+  box.innerHTML = `<div class="player ${f.has_video ? '' : 'audio'}" id="pl">${f.has_video ? `<video id="tp" preload="auto" ${waiting ? '' : `src="${src}"`}></video>` : `<audio id="tp" preload="auto" ${waiting ? '' : `src="${src}"`}></audio><div class="wave-art">${bars}</div>`}
+      <div class="tag" id="ptag"></div>
+      ${waiting ? `<div class="overlay">${icon('film')}<b>Preparing a smooth preview</b><span style="opacity:.75">iPhone HEVC and MKV recordings get a light copy so takes play instantly.</span><div class="bar"><span style="width:${(f.proxy_progress || 0) * 100}%"></span></div></div>`
+        : `<button class="big-play" id="bigPlay" title="Play this take">${icon('play')}</button>`}</div>
+    <div class="pctl"><button class="icon-btn" id="pp" title="Play / pause" ${waiting ? 'disabled' : ''}>${icon('play')}</button>
+      <div class="scrub" id="scrub"><span id="scrubFill" style="width:0"></span></div><span class="tc" id="ptc"></span>
+      <button class="speed" id="speed" title="Playback speed">${fmtRate(rate)}</button></div>`;
+  updTag(l);
+  const v = $('#tp'); if (waiting || !v) return;
+  P.el = v; P.fileId = f.id; P.src = src;
+  v.playbackRate = rate; v.preservesPitch = true;
+  $('#speed').onclick = e => openMenu(e.currentTarget, RATES.map(x => ({ic: x === rate ? 'check' : 'gauge', on: x === rate, label: x === 1 ? 'Normal speed' : fmtRate(x), act: () => setRate(x)})));
+  v.onloadedmetadata = () => seekStart();
+  v.onplay = v.onpause = () => { $('#pl') && $('#pl').classList.toggle('playing', !v.paused); const pp = $('#pp'); if (pp) pp.innerHTML = icon(v.paused ? 'play' : 'pause'); };
+  v.ontimeupdate = () => {
+    const tk = P.take; if (!tk) return;
+    const s = Math.max(0, tk.start - PAD), e = tk.end + PAD_END;
+    if (!v.paused && v.currentTime >= e){ v.pause(); v.currentTime = s; }
+    const p = Math.max(0, Math.min(1, (v.currentTime - s) / (e - s)));
+    $('#scrubFill') && ($('#scrubFill').style.width = p * 100 + '%');
+    $('#ptc') && ($('#ptc').textContent = `${tc(Math.max(0, v.currentTime - s), true)} / ${tc(e - s, true)}`);
+  };
+  v.onerror = () => { if (v.getAttribute('src')) toast('alert', 'This recording cannot be played here. Turn on smooth previews in Settings.'); };
+  $('#pp').onclick = togglePlay; $('#bigPlay').onclick = togglePlay; v.onclick = togglePlay;
+  $('#scrub').onclick = e => { const tk = P.take; if (!tk) return; const r = e.currentTarget.getBoundingClientRect(); const s = Math.max(0, tk.start - PAD), en = tk.end + PAD_END; v.currentTime = s + (e.clientX - r.left) / r.width * (en - s); };
 }
-function seek(t, play=true){ const v = player.el; if (!v || !v.getAttribute('src')) return; v.currentTime = Math.max(0, t - 0.05); if (play) v.play(); }
-
-let wordEls = [], lastOn = null;
-function highlight(t){
-  if (!wordEls.length) return;
-  let lo = 0, hi = wordEls.length - 1, hit = null;
-  while (lo <= hi){ const m = (lo+hi)>>1, w = wordEls[m]; if (t < w.s) hi = m-1; else if (t > w.e) lo = m+1; else { hit = w; break; } }
-  if (hit === lastOn) return;
-  lastOn?.el.classList.remove('on'); lastOn?.el.closest('.seg').classList.remove('cur');
-  lastOn = hit;
-  if (hit){ hit.el.classList.add('on'); const seg = hit.el.closest('.seg'); seg.classList.add('cur');
-    if (!player.el.paused){ const r = seg.getBoundingClientRect(); if (r.top < 120 || r.bottom > innerHeight - 60) seg.scrollIntoView({block:'center', behavior:'smooth'}); } }
+function setRate(x){ rate = x; store.set('tr.rate', x); if (P.el){ P.el.playbackRate = x; } const b = $('#speed'); if (b) b.textContent = fmtRate(x); toast('gauge', x === 1 ? 'Normal speed' : `Playing at ${fmtRate(x)}`, null, null, 1200); }
+function updTag(l){
+  const tg = $('#ptag'); const t = P.take; if (!tg || !t) return;
+  const i = l.takes.findIndex(x => x.id === t.id);
+  tg.innerHTML = `<span>Take ${i + 1} of ${l.takes.length}</span><span>${tc(t.start, true)}</span>`;
+  $('#ptc') && ($('#ptc').textContent = `0:00.0 / ${tc(t.end - t.start + PAD + PAD_END, true)}`);
 }
-
-let lastSetup = '';
-async function refreshMain(force=false){
-  const sc = setupCard();
-  if (sc !== lastSetup){
-    const had = !!lastSetup; lastSetup = sc;
-    const box = $('#setupCard');
-    if (box && sc){ box.outerHTML = sc; }
-    else if (had !== !!sc) renderMain();
-  }
-  const f = cur(); if (!f || !$('#sub')) return;
-  if (player.f && player.proxyState !== f.proxy_status && !(player.el && !player.el.paused)) mountPlayer(f);
-  else if (f.proxy_status==='making'){ const b = $('#pl .overlay .bar span'); if (b) b.style.width = f.proxy_progress*100+'%'; }
-  $('#sub').innerHTML = `${chip(f)}<span>${tc(f.duration)}</span><span class="sep"></span><span>${mb(f.size)}</span>
-    ${f.vcodec ? `<span class="sep"></span><span>${f.vcodec.toUpperCase()}</span>` : ''}
-    ${f.language ? `<span class="sep"></span><span>${LANG[f.language]||f.language}</span>` : ''}`;
-  const lt = $('#listenText'); if (lt) lt.textContent = listenText(f);
-  if (force || f.segments !== tr.count || f.status !== tr.status){
-    tr.count = f.segments; tr.status = f.status;
-    tr.segs = f.segments ? await api('transcript', f.id) : [];
-    renderTranscript(f);
-  }
+function seekStart(){ const v = P.el, t = P.take; if (!v || !t || v.readyState < 1) return; v.pause(); v.currentTime = Math.max(0, t.start - PAD); }
+function playTake(){ const v = P.el, t = P.take; if (!v || !t) return; const go = () => { v.currentTime = Math.max(0, t.start - PAD); v.play().catch(() => {}); }; v.readyState >= 1 ? go() : (v.onloadedmetadata = go); }
+function togglePlay(){
+  const v = P.el, t = P.take; if (!v || !t) return;
+  if (!v.paused) return v.pause();
+  if (v.currentTime < t.start - PAD - 0.05 || v.currentTime >= t.end + PAD_END - 0.05) v.currentTime = Math.max(0, t.start - PAD);
+  v.play().catch(() => {});
 }
 
-function renderTranscript(f){
-  const box = $('#trBox'); if (!box) return;
-  const ahead = S.files.filter(x => x.status==='queued' && x.id < f.id).length + S.files.filter(x=>x.status==='transcribing'||x.status==='loading').length;
-  let h = `<div class="sec-title">${icon('list')}<h2>Transcript</h2><span class="n">${tr.segs.length ? tr.segs.length + ' lines' : ''}</span><span class="spacer"></span>
-    ${tr.segs.length ? `<span class="legend">Click a word to jump · <u>unsure word</u></span>` : ''}</div>`;
-  if (f.status === 'error'){
-    h += `<div class="state-card error"><div class="ic-wrap">${icon('alert')}</div><div><h3>Transcription failed</h3><p>${esc(f.error)}</p>
-      <button class="btn primary" id="sRetry">${icon('retry')}Try again</button> <button class="btn" id="sLog">${icon('list')}Open log</button></div></div>`;
-  } else if (f.status === 'queued' && !tr.segs.length && setupCard()){
-    h += setupCard().replace('id="setupCard"', 'id="setupCard" style="margin:0 0 14px;width:100%"');
-  } else if (f.status === 'queued' && !tr.segs.length){
-    h += `<div class="state-card wait"><div class="ic-wrap">${icon('clock')}</div><div><h3>Waiting in line</h3><p>${ahead ? `${ahead} file${ahead>1?'s':''} ahead. ` : ''}Files are transcribed one at a time on your GPU. You can already play the media above.</p></div></div>` + skel(4);
+// ---------- recordings (files) ----------
+function fileChip(f){
+  switch (f.status){
+    case 'queued': return `<span class="chip">${icon('clock')}Waiting</span>`;
+    case 'loading': return `<span class="chip work">${icon('spark')}Loading model</span>`;
+    case 'transcribing': return `<span class="chip work">${icon('wave')}Transcribing ${Math.round(f.progress * 100)}%</span>`;
+    case 'done': return `<span class="chip ok">${icon('check')}Transcribed</span>`;
+    case 'error': return `<span class="chip bad">${icon('alert')}Failed</span>`;
   }
-  const ws = [];
-  h += tr.segs.map(s => {
-    const words = s.words.length ? s.words.map(w => { ws.push(w); return `<span class="w${w[3] < .6 ? ' low' : ''}" data-s="${w[0]}">${esc(w[2])}</span>`; }).join(' ') : esc(s.text);
-    const d = isHeb(s.text)?'rtl':'ltr';
-    return `<div class="seg" dir="${d}"><button class="tc" dir="ltr" data-s="${s.start}">${tc(s.start, true)}</button><div class="txt" dir="${d}">${words}</div></div>`;
-  }).join('');
-  if (f.status === 'transcribing' || f.status === 'loading'){
-    h += `<div class="listening">${icon('wave','')}<span id="listenText">${listenText(f)}</span></div>` + skel(tr.segs.length ? 2 : 5);
-  }
-  if (f.status === 'done' && !tr.segs.length) h += `<div class="state-card wait"><div class="ic-wrap">${icon('mic')}</div><div><h3>No speech found</h3><p>The file was processed, but no spoken words were detected.</p></div></div>`;
-  box.innerHTML = h;
-  wordEls = [...box.querySelectorAll('.w')].map((el,i) => ({el, s:ws[i][0], e:Math.max(ws[i][1], (ws[i+1]||[ws[i][1]])[0])}));
-  lastOn = null; if (player.el) highlight(player.el.currentTime);
-  if ($('#sRetry')) $('#sRetry').onclick = () => api('retry', f.id);
-  if ($('#sLog')) $('#sLog').onclick = () => openSettings('log');
+  return '';
 }
-function listenText(f){
-  const e = S.engine || '';
-  if (f.status === 'loading') return /Downloading|Loading/.test(e) ? e : 'Loading the speech model…';
-  if (/^Reading audio/.test(e) && !f.progress) return 'Reading the audio…';
-  return `Listening… ${Math.round(f.progress*100)}%`;
+function openFiles(){ filesOpen = true; openModal(`<div class="m-head"><span class="badge accent">${icon('film')}</span><h2>Recordings in this video</h2>
+  <button class="btn small primary" id="fAdd">${icon('plus')}Add takes</button><button class="icon-btn ghost" data-close title="Close">${icon('x')}</button></div><div class="flist" id="flist"></div>`, true, () => { filesOpen = false; });
+  $('#fAdd').onclick = () => { closeModal(); pickFiles(V.video.id); }; renderFiles(); }
+function renderFiles(){
+  const box = $('#flist'); if (!box || !V) return;
+  const takesBy = {}; for (const l of V.lines) for (const t of l.takes) takesBy[t.file_id] = (takesBy[t.file_id] || 0) + 1;
+  box.innerHTML = V.files.map(f => `<div class="frow ${f.verdict === 'bad' ? 'bad' : ''}">
+    <span class="th" ${f.has_video ? `style="background-image:url('${S.thumbs + f.id}')"` : ''}>${f.has_video ? '' : icon('mic')}<span class="dur">${tc(f.duration)}</span></span>
+    <div style="min-width:0"><div class="nm" dir="auto" title="${esc(f.path)}">${esc(f.name)}</div>
+      <div class="sub">${fileChip(f)}<span>${plural(takesBy[f.id] || 0, 'take')}</span><span>· ${mb(f.size)}</span>${f.vcodec ? `<span>· ${f.vcodec.toUpperCase()}</span>` : ''}${f.verdict === 'bad' ? '<span class="hint w">Marked bad: every take rejected</span>' : ''}</div>
+      ${f.status === 'error' ? `<div class="sub" style="color:var(--bad)">${esc(f.error)}</div>` : ''}</div>
+    <div class="row">${f.status === 'error' ? `<button class="btn small" data-fretry="${f.id}">${icon('retry')}Retry</button>` : ''}
+      <button class="btn small" data-fbad="${f.id}" title="Reject every take from this recording">${f.verdict === 'bad' ? `${icon('undo')}Undo bad` : `${icon('x')}Bad file`}</button>
+      <button class="icon-btn ghost" data-fshow="${f.id}" title="Show in folder">${icon('reveal')}</button>
+      <button class="icon-btn ghost" data-fdel="${f.id}" title="Remove from this video">${icon('trash')}</button></div></div>`).join('')
+    || `<div class="copy-empty">No recordings yet.</div>`;
 }
-const skel = n => Array.from({length:n},(_,i)=>`<div class="skel"><b style="width:56px"></b><div class="l"><b style="width:${70+((i*37)%28)}%"></b>${i%2?'':'<b style="width:45%"></b>'}</div></div>`).join('');
-$('#main').addEventListener('click', e => { const t = e.target.closest('[data-s]'); if (t && t.closest('#trBox')) seek(+t.dataset.s); });
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-fretry],[data-fbad],[data-fshow],[data-fdel]'); if (!b || !V) return;
+  const f = V.files.find(x => x.id === +(b.dataset.fretry || b.dataset.fbad || b.dataset.fshow || b.dataset.fdel)); if (!f) return;
+  if (b.dataset.fretry) api('retry', f.id);
+  if (b.dataset.fbad) api('file_verdict', f.id, f.verdict === 'bad' ? null : 'bad').then(fetchVideo);
+  if (b.dataset.fshow) D ? D.show(f.path) : noDesk();
+  if (b.dataset.fdel){ closeModal(); setTimeout(() => confirmBox('Remove this recording?', `“${f.name}” and its takes leave this video. The file on your disk is not touched.`, 'Remove', async () => { await api('remove_file', f.id); fetchVideo(); }, true), 220); }
+});
 
-// ---------- empty state ----------
-function emptyHTML(){ const sc = setupCard(); return sc ? `<div class="center">${sc}<div class="below-setup">${dropBox()}</div></div>` : `<div class="empty">${dropBox()}</div>`; }
-function dropBox(){ return `<div class="drop" style="margin:0 auto">
-  <div class="big">${icon('download')}</div><h1>Drop your raw recordings</h1>
-  <p>Drag in as many videos or audio files as you like, or a whole folder.<br>Everything stays on this computer.</p>
-  <div class="row"><button class="btn primary" id="eFiles">${icon('filePlus')}Choose files</button><button class="btn" id="eFolder">${icon('folder')}Choose folder</button></div>
-  <div class="types">${['MP4','MOV · iPhone','MKV','WAV','MP3','M4A'].map(t=>`<span>${t}</span>`).join('')}</div></div>`; }
-function wireEmpty(){ $('#eFiles').onclick = pickFiles; $('#eFolder').onclick = pickFolder; }
-const noDesk = () => showAlert({kind:'info', title:'Browser test mode', body:'File pickers only work in the desktop app.'});
-async function addPaths(paths){
+// ---------- adding recordings ----------
+const noDesk = () => showAlert({kind:'info', title:'Browser test mode', body:'File pickers and drag-and-drop only work in the desktop app.'});
+async function addPaths(vid, paths){
   if (!paths || !paths.length) return;
-  await api('add_paths', paths);
+  const r = await api('add_paths', vid, paths);
+  await poke();
+  if (r.video_id !== cur.vid) openVideo(r.video_id);
   toast('download', paths.length === 1 ? 'Adding 1 item…' : `Adding ${paths.length} items…`);
 }
-const pickFiles = async () => D ? addPaths(await D.pickFiles()) : noDesk();
-const pickFolder = async () => D ? addPaths(await D.pickFolder()) : noDesk();
-$('#retryFailed').onclick = () => api('retry_failed');
-$('#addFiles').onclick = pickFiles; $('#addFolder').onclick = pickFolder;
-
-// drag & drop: the shell turns dropped files and folders into real paths
+const pickFiles = async vid => D ? addPaths(vid, await D.pickFiles()) : noDesk();
+const pickFolder = async vid => D ? addPaths(vid, await D.pickFolder()) : noDesk();
+function eventsToast(evs){
+  const mine = evs.filter(e => e.video_id === cur.vid);
+  const ev = mine.length ? mine : evs; if (!ev.length) return;
+  const sum = k => ev.reduce((a, e) => a + (e[k] || 0), 0);
+  const parts = [plural(sum('takes'), 'take')]; if (sum('new_lines')) parts.push(plural(sum('new_lines'), 'new line')); if (sum('questions')) parts.push(plural(sum('questions'), 'question'));
+  const name = ev.length === 1 ? ev[0].file : plural(ev.length, 'recording');
+  const other = !mine.length && ev[0].video_id !== cur.vid ? S.videos.find(v => v.id === ev[0].video_id) : null;
+  toast('stack', `${name}: ${parts.join(' · ')}${other ? ` in “${other.title}”` : ''}`, other ? 'Open' : null, other ? () => openVideo(other.id) : null, 4000);
+}
+// whole-window drop (the work area): add to the open video, or start a new one
 let dragN = 0;
-addEventListener('dragenter', e => { if ([...e.dataTransfer.types].includes('Files')){ dragN++; document.body.classList.add('dragging'); } });
-addEventListener('dragleave', () => { if (--dragN <= 0){ dragN = 0; document.body.classList.remove('dragging'); } });
-addEventListener('dragover', e => e.preventDefault());
-addEventListener('drop', e => { e.preventDefault(); dragN = 0; document.body.classList.remove('dragging');
+function showDrop(){
+  const v = cur.vid && S.videos.find(x => x.id === cur.vid);
+  $('#dropOverlay').innerHTML = (v ? `<div class="dz" data-dz="add">${icon('plus')}<h2>Add to this video</h2><p dir="auto">${esc(v.title)}</p></div>` : '')
+    + `<div class="dz" data-dz="new">${icon('film')}<h2>New video</h2><p>Start a new piece of copy</p></div>`;
+  document.body.classList.add('dragging');
+}
+function endDrag(){ dragN = 0; document.body.classList.remove('dragging'); }
+addEventListener('dragenter', e => { if ([...e.dataTransfer.types].includes('Files') && E.state === 'ready'){ if (++dragN === 1) showDrop(); } });
+addEventListener('dragleave', () => { if (--dragN <= 0) endDrag(); });
+addEventListener('dragover', e => { e.preventDefault(); document.querySelectorAll('.dz').forEach(z => z.classList.toggle('hot', z.contains(e.target))); });
+addEventListener('drop', e => {
+  e.preventDefault(); const z = e.target.closest('[data-dz]'); endDrag();
+  if (!z || !e.dataTransfer.files.length) return;
   if (!D) return noDesk();
-  addPaths(D.pathsOf(e.dataTransfer.files)).catch(err => showAlert({kind:'error', title:'Could not add those files', body:String(err.message||err)})); });
+  addPaths(z.dataset.dz === 'add' ? cur.vid : null, D.pathsOf(e.dataTransfer.files)).catch(err => showAlert({kind:'error', title:'Could not add those files', body:String(err.message || err)}));
+});
+addEventListener('dragend', endDrag);
+
+// ---------- menu ----------
+function openMenu(anchor, items){
+  const m = $('#menu');
+  m.innerHTML = items.map((it, i) => it === 'hr' ? '<hr>' : it.head ? `<div class="mh">${esc(it.head)}</div>` : `<button data-mi="${i}" class="${it.danger ? 'danger' : ''} ${it.on ? 'on' : ''}" dir="auto">${icon(it.ic)}<span>${esc(it.label)}</span></button>`).join('');
+  m.querySelectorAll('[data-mi]').forEach(b => b.onclick = () => { closeMenu(); items[+b.dataset.mi].act(); });
+  const r = anchor.getBoundingClientRect(); m.classList.add('on');
+  const w = m.offsetWidth, h = m.offsetHeight;
+  m.style.left = Math.min(innerWidth - w - 8, r.left) + 'px';
+  m.style.top = (r.bottom + h + 8 > innerHeight ? Math.max(8, r.top - h - 4) : r.bottom + 4) + 'px';
+  anchor.classList.add('on'); m._anchor = anchor;
+}
+function closeMenu(){ const m = $('#menu'); m.classList.remove('on'); m._anchor && m._anchor.classList.remove('on'); }
+document.addEventListener('mousedown', e => { if (!e.target.closest('#menu') && !e.target.closest('.more,#hMore')) closeMenu(); });
 
 // ---------- modals ----------
 const queue = []; let modalOpen = false;
 function openModal(html, wide=false, onClose){
-  const m = $('#modal'); m.className = 'modal' + (wide?' wide':''); m.innerHTML = html; $('#modalWrap').classList.add('open'); modalOpen = true;
+  const m = $('#modal'); m.className = 'modal' + (wide ? ' wide' : ''); m.innerHTML = html; $('#modalWrap').classList.add('open'); modalOpen = true;
   m._onClose = onClose; m.querySelectorAll('[data-close]').forEach(b => b.onclick = closeModal);
-  setTimeout(() => (m.querySelector('.btn.primary')||m.querySelector('button'))?.focus(), 30);
+  setTimeout(() => (m.querySelector('.btn.primary') || m.querySelector('button'))?.focus(), 30);
 }
-function closeModal(){ $('#modalWrap').classList.remove('open'); modalOpen = false; $('#modal')._onClose?.(); setTimeout(() => { if (queue.length && !modalOpen) queue.shift()(); }, 200); }
+function closeModal(){ $('#modalWrap').classList.remove('open'); modalOpen = false; const cb = $('#modal')._onClose; $('#modal')._onClose = null; cb && cb(); setTimeout(() => { if (queue.length && !modalOpen) queue.shift()(); }, 200); }
 $('#modalWrap').addEventListener('mousedown', e => { if (e.target.id === 'modalWrap') closeModal(); });
 function showAlert(a){
-  const open = () => openModal(`<div class="m-head"><span class="badge ${a.kind}">${icon(a.kind==='error'?'alert':'info')}</span><h2>${esc(a.title)}</h2>
+  const open = () => { openModal(`<div class="m-head"><span class="badge ${a.kind}">${icon(a.kind === 'error' ? 'alert' : 'info')}</span><h2>${esc(a.title)}</h2>
     <button class="icon-btn ghost" data-close title="Close">${icon('x')}</button></div><div class="m-body">${esc(a.body)}</div>
-    <div class="m-foot">${a.kind==='error'?`<button class="btn" id="mLog">${icon('list')}Open log</button>`:''}<button class="btn primary" data-close>OK</button></div>`);
+    <div class="m-foot">${a.kind === 'error' ? `<button class="btn" id="mLog">${icon('list')}Open log</button>` : ''}<button class="btn primary" data-close>OK</button></div>`);
+    const b = $('#mLog'); if (b) b.onclick = () => { closeModal(); setTimeout(() => openSettings('log'), 220); }; };
   modalOpen ? queue.push(open) : open();
-  setTimeout(()=>{ const b = $('#mLog'); if (b) b.onclick = () => { closeModal(); setTimeout(()=>openSettings('log'),220); }; }, 0);
 }
-function confirmBox(title, body, okLabel, onOk){
-  openModal(`<div class="m-head"><span class="badge info">${icon('info')}</span><h2>${esc(title)}</h2></div><div class="m-body">${esc(body)}</div>
-    <div class="m-foot"><button class="btn" data-close>Cancel</button><button class="btn primary" id="mOk">${esc(okLabel)}</button></div>`);
+function confirmBox(title, body, okLabel, onOk, danger=false){
+  openModal(`<div class="m-head"><span class="badge ${danger ? 'error' : 'info'}">${icon(danger ? 'trash' : 'info')}</span><h2>${esc(title)}</h2></div><div class="m-body">${esc(body)}</div>
+    <div class="m-foot"><button class="btn" data-close>Cancel</button><button class="btn primary" id="mOk" ${danger ? 'style="background:var(--bad);color:#fff"' : ''}>${esc(okLabel)}</button></div>`);
   $('#mOk').onclick = () => { closeModal(); onOk(); };
 }
 
 // ---------- settings ----------
 const ACCENTS = {violet:'#8B7CFF', blue:'#5AA9FF', green:'#3DDC97', amber:'#FFB547', rose:'#FF7AA8'};
-function applyLook(s){ const d = document.documentElement; d.dataset.accent = s.accent; d.dataset.size = s.text_size; d.dataset.theme = s.theme; D && D.setTheme(true); }
+let settings = null;
+const mq = matchMedia('(prefers-color-scheme: dark)');
+function applyLook(s){
+  const d = document.documentElement; d.dataset.accent = s.accent; d.dataset.size = s.text_size;
+  const theme = s.theme === 'system' ? (mq.matches ? 'dark' : 'light') : s.theme;
+  d.dataset.theme = theme; D && D.setTheme(theme !== 'light');
+}
+mq.addEventListener('change', () => settings && settings.theme === 'system' && applyLook(settings));
 async function loadSettings(){ try{ settings = await api('get_settings'); applyLook(settings); }catch(e){} }
 async function openSettings(tab='look'){
-  if (E.state !== 'ready'){ tab = 'app'; settings = settings || {}; }
-  else settings = await api('get_settings');
-  openModal(`<div class="m-head"><span class="badge info">${icon('gear')}</span><h2>Settings</h2><button class="icon-btn ghost" data-close title="Close">${icon('x')}</button></div>
+  if (E.state !== 'ready'){ tab = 'app'; settings = settings || {}; } else settings = await api('get_settings');
+  openModal(`<div class="m-head"><span class="badge accent">${icon('gear')}</span><h2>Settings</h2><button class="icon-btn ghost" data-close title="Close">${icon('x')}</button></div>
     <div class="settings"><nav class="tabs">
       <button class="tab" data-tab="look">${icon('palette')}Appearance</button>
       <button class="tab" data-tab="speech">${icon('mic')}Transcription</button>
       <button class="tab" data-tab="app">${icon('spark')}App &amp; updates</button>
-      <button class="tab" data-tab="log">${icon('list')}Log</button></nav><div class="pane" id="pane"></div></div>`, true);
+      <button class="tab" data-tab="log">${icon('list')}Log</button></nav><div class="pane" id="pane2"></div></div>`, true);
   document.querySelectorAll('.tab').forEach(b => b.onclick = () => showTab(b.dataset.tab));
   showTab(tab);
 }
-const segCtl = (key, opts) => `<div class="seg-ctl" data-key="${key}">${opts.map(([v,l]) => `<button data-v="${v}" class="${settings[key]===v?'on':''}">${l}</button>`).join('')}</div>`;
+const segCtl = (key, opts) => `<div class="seg-ctl" data-key="${key}">${opts.map(([v, l, ic]) => `<button data-v="${v}" class="${settings[key] === v ? 'on' : ''}">${ic ? icon(ic) : ''}${l}</button>`).join('')}</div>`;
 async function showTab(t){
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
-  const p = $('#pane');
+  const p = $('#pane2');
   if (t === 'look') p.innerHTML = `
-    <div class="field"><label class="l">Accent color</label><div class="hint">Used for progress, selection and the main buttons.</div>
-      <div class="swatches" data-key="accent">${Object.entries(ACCENTS).map(([k,c]) => `<button data-v="${k}" title="${k}" class="${settings.accent===k?'on':''}" style="background:${c}"></button>`).join('')}</div></div>
-    <div class="field"><label class="l">Text size</label>${segCtl('text_size', [['s','Small'],['m','Medium'],['l','Large']])}</div>
-    <div class="field"><label class="l">Background</label>${segCtl('theme', [['dark','Dark'],['black','Black (OLED)']])}</div>`;
+    <div class="field"><label class="l">Theme</label><div class="hint-t">Light for bright rooms, Dark or Black for the edit suite.</div>
+      ${segCtl('theme', [['light','Light','sun'],['dark','Dark','moon'],['black','Black','moon'],['system','Match Windows','monitor']])}</div>
+    <div class="field"><label class="l">Accent color</label><div class="hint-t">Used for selection, progress and the main buttons.</div>
+      <div class="swatches" data-key="accent">${Object.entries(ACCENTS).map(([k, c]) => `<button data-v="${k}" title="${k}" class="${settings.accent === k ? 'on' : ''}" style="background:${c}"></button>`).join('')}</div></div>
+    <div class="field"><label class="l">Text size</label>${segCtl('text_size', [['s','Small'],['m','Medium'],['l','Large']])}</div>`;
   if (t === 'speech') p.innerHTML = `
-    <div class="field"><label class="l">Spoken language</label><div class="hint">Hebrew uses the ivrit.ai model, tuned for Hebrew speech. Applies to files transcribed from now on.</div>
+    <div class="field"><label class="l">Spoken language</label><div class="hint-t">Hebrew uses the ivrit.ai model, tuned for Hebrew speech. Applies to recordings transcribed from now on.</div>
       ${segCtl('language', [['he','Hebrew'],['en','English'],['auto','Detect']])}</div>
-    <div class="field"><label class="l">Speech model</label><div class="hint">Now using: <span class="mono">${esc(settings._resolved_model)}</span></div>
+    <div class="field"><label class="l">Speech model</label><div class="hint-t">Now using: <span class="mono">${esc(settings._resolved_model)}</span></div>
       ${segCtl('model', [['auto','Best for language'],['ivrit-turbo','ivrit.ai Hebrew'],['large-v3-turbo','Turbo (fast)'],['large-v3','Large (accurate)'],['small','Small (light)']])}</div>
-    <div class="field"><label class="l">Run on</label><div class="hint">Auto uses your NVIDIA GPU and falls back to the processor if the GPU is not ready.</div>
+    <div class="field"><label class="l">Run on</label><div class="hint-t">Auto uses your NVIDIA GPU and falls back to the processor if the GPU is not ready.</div>
       ${segCtl('device', [['auto','Auto'],['cuda','GPU'],['cpu','Processor']])}</div>
-    <div class="field"><label class="toggle"><input type="checkbox" id="prev" ${settings.make_previews?'checked':''}><span><b>Make smooth previews</b><div class="hint" style="margin:2px 0 0">Light H.264 copies for iPhone HEVC and MKV files, so they play instantly.</div></span></label></div>
-    <div class="field"><button class="btn" id="redo">${icon('retry')}Transcribe all files again</button></div>`;
+    <div class="field"><label class="toggle"><input type="checkbox" id="prev" ${settings.make_previews ? 'checked' : ''}><span><b>Make smooth previews</b><div class="hint-t" style="margin:2px 0 0">Light H.264 copies for iPhone HEVC and MKV recordings, so takes play instantly.</div></span></label></div>
+    <div class="field"><button class="btn" id="redo">${icon('retry')}Transcribe every recording again</button></div>`;
   if (t === 'app'){
     const info = D ? await D.info() : {version:'dev', packaged:false};
-    p.innerHTML = `<div class="about"><svg class="logo" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="url(#lg)"/><path d="M10 9.5v13l9.5-6.5z" fill="#fff"/><path d="M19.5 20.5l2.4 2.4 4.6-5.4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <div><h3>TakeReview ${esc(info.version)}</h3><p>Engine ${esc(E.version || S.version || '')} · ${S.prep && S.prep.device === 'cuda' ? 'running on the GPU' : S.prep && S.prep.device === 'cpu' ? 'running on the processor' : 'starting'}</p></div></div>
-      <div class="field"><label class="l">App updates</label><div class="hint">TakeReview checks for updates on its own and installs them when you restart.</div>
+    p.innerHTML = `<div class="about"><svg class="logo"><use href="#logo"/></svg>
+      <div><h3>TakeReview ${esc(info.version)}</h3><p>Engine ${esc(E.version || S.version || '')} · ${S.prep && S.prep.device === 'cuda' ? 'running on the GPU' : S.prep && S.prep.device === 'cpu' ? 'running on the processor' : S.prep && S.prep.device === 'fake' ? 'test mode' : 'starting'}</p></div></div>
+      <div class="field"><label class="l">App updates</label><div class="hint-t">TakeReview checks for updates on its own and installs them when you restart.</div>
         <div class="upd-line" id="updLine"></div><div class="row" id="updBtns"></div></div>
-      <div class="field"><label class="l">Your data</label><div class="hint">Transcripts, settings, previews and the speech model live here. Your original recordings are never changed, moved or deleted.</div>
+      <div class="field"><label class="l">Your data</label><div class="hint-t">Videos, transcripts, decisions, previews and the speech model live here. Your recordings are never changed, moved or deleted.</div>
         <div class="row"><button class="btn" id="aData">${icon('folder')}Open data folder</button></div></div>`;
     renderUpd();
     $('#aData').onclick = () => D ? D.openFolder(settings._data_dir || info.logDir) : noDesk();
   }
   if (t === 'log'){
-    p.innerHTML = `<div class="field"><label class="l">Activity log</label><div class="hint">If something goes wrong, this is what to send.</div>
+    p.innerHTML = `<div class="field"><label class="l">Activity log</label><div class="hint-t">If something goes wrong, this is what to send.</div>
       <div class="seg-ctl logs-tabs" id="logWhich"><button data-v="engine" class="on">Engine</button><button data-v="shell">Window</button></div>
       <div class="logbox" id="logbox">Loading…</div></div>
       <div class="row"><button class="btn" id="lCopy">${icon('copy')}Copy</button><button class="btn" id="lRef">${icon('retry')}Refresh</button><button class="btn" id="lOpen">${icon('folder')}Open folder</button></div>`;
@@ -377,9 +762,9 @@ async function showTab(t){
     load(); $('#lRef').onclick = load; $('#lOpen').onclick = async () => D ? D.openFolder((await D.info()).logDir) : noDesk();
     $('#lCopy').onclick = async () => { try{ await navigator.clipboard.writeText($('#logbox').textContent); toast('check', 'Log copied'); }catch(e){} };
   }
-  p.querySelectorAll('.pane > .field [data-key], .pane [data-key]:not(#logWhich)').forEach(g => g.querySelectorAll('button').forEach(b => b.onclick = () => save({[g.dataset.key]: b.dataset.v}, t)));
+  p.querySelectorAll('[data-key]:not(#logWhich)').forEach(g => g.querySelectorAll('button').forEach(b => b.onclick = () => save({[g.dataset.key]: b.dataset.v}, t)));
   if ($('#prev')) $('#prev').onchange = e => save({make_previews: e.target.checked}, t);
-  if ($('#redo')) $('#redo').onclick = () => { closeModal(); setTimeout(()=>confirmBox('Transcribe all files again?', 'Every transcript is rebuilt with the current settings. This can take a while.', 'Transcribe all', () => api('requeue_all').then(()=>{tr.count=-1;})), 220); };
+  if ($('#redo')) $('#redo').onclick = () => { closeModal(); setTimeout(() => confirmBox('Transcribe every recording again?', 'Every transcript is rebuilt with the current settings. Your decisions on lines that still match are kept. This can take a while.', 'Transcribe all', () => api('requeue_all')), 220); };
 }
 async function save(ch, tab){ settings = await api('save_settings', ch); applyLook(settings); showTab(tab); }
 $('#openSettings').onclick = () => openSettings();
@@ -407,30 +792,60 @@ function renderUpd(){
   }[U.s] || ['info', '', ''];
   line.className = 'upd-line ' + L[1]; line.innerHTML = icon(L[0]) + `<span>${esc(L[2])}</span>`;
   btns.innerHTML = U.s === 'ready' ? `<button class="btn primary" id="uInstall">${icon('retry')}Restart and update</button>`
-    : `<button class="btn" id="uCheck" ${['checking','available','progress','dev'].includes(U.s)?'disabled':''}>${icon('retry')}Check now</button>`;
+    : `<button class="btn" id="uCheck" ${['checking','available','progress','dev'].includes(U.s) ? 'disabled' : ''}>${icon('retry')}Check now</button>`;
   if ($('#uInstall')) $('#uInstall').onclick = () => D.installUpdate();
   if ($('#uCheck')) $('#uCheck').onclick = () => D && D.checkUpdate();
 }
-if (D){
-  D.update().then(u => { U = u; renderUpd(); });
-  D.on('upd', u => {
-    const was = U.s; U = u; renderUpd();
-    if (u.s === 'ready' && was !== 'ready') toast('spark', `TakeReview ${u.v} is ready`, 'Restart now', () => D.installUpdate(), 0);
-  });
+
+// ---------- layout: sidebar, copy column, full screen ----------
+let layout = store.get('tr.layout', {side:true, copy:true});
+function applyLayout(){
+  document.body.classList.toggle('no-side', !layout.side);
+  document.body.classList.toggle('no-copy', !layout.copy);
+  $('#tSide').classList.toggle('on', !layout.side); $('#tSide').title = layout.side ? 'Hide the sidebar' : 'Show the sidebar';
+  const c = $('#tCopy'); if (c){ c.classList.toggle('on', !layout.copy); c.title = layout.copy ? 'Hide the copy column' : 'Show the copy column'; }
+  $('#tFull').innerHTML = icon(document.fullscreenElement ? 'shrink' : 'expand'); $('#tFull').title = document.fullscreenElement ? 'Exit full screen' : 'Full screen';
 }
+function toggleLayout(k){ layout = {...layout, [k]: !layout[k]}; store.set('tr.layout', layout); applyLayout(); }
+function toggleFull(){ document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}); }
+document.addEventListener('fullscreenchange', applyLayout);
+$('#tSide').onclick = () => toggleLayout('side');
+$('#tFull').onclick = toggleFull;
+document.addEventListener('click', e => { if (e.target.closest('#tCopy')) toggleLayout('copy'); });
 
 // ---------- keyboard ----------
 addEventListener('keydown', e => {
-  if (modalOpen){ if (e.key === 'Escape') closeModal(); return; }
-  if (e.target.matches('input,textarea')) return;
-  const v = player.el;
-  if (e.code === 'Space'){ e.preventDefault(); document.activeElement?.blur?.(); if (v?.getAttribute('src')) v.paused ? v.play() : v.pause(); }
-  else if (e.key === 'ArrowRight' && v){ v.currentTime += 5; }
-  else if (e.key === 'ArrowLeft' && v){ v.currentTime -= 5; }
-  else if (e.key === 'ArrowDown' || e.key === 'ArrowUp'){ e.preventDefault(); const i = S.files.findIndex(f=>f.id===sel), j = i + (e.key==='ArrowDown'?1:-1); if (S.files[j]) select(S.files[j].id); document.querySelector('.file.sel')?.scrollIntoView({block:'nearest'}); }
-  else if (e.ctrlKey && e.key.toLowerCase() === 'o'){ e.preventDefault(); pickFiles(); }
-  else if (e.ctrlKey && e.key === ','){ e.preventDefault(); openSettings(); }
+  if (e.key === 'F11'){ e.preventDefault(); return toggleFull(); }
+  if (e.ctrlKey && (e.key === 'b' || e.key === 'B')){ e.preventDefault(); return toggleLayout('side'); }
+  if (e.ctrlKey && e.key === '\\'){ e.preventDefault(); return toggleLayout('copy'); }
+  if (e.key === 'Escape'){ closeMenu(); if (modalOpen) return closeModal(); }
+  if (modalOpen || e.target.matches('input,textarea')) return;
+  const k = e.key.toLowerCase();
+  if (e.ctrlKey && k === 'n'){ e.preventDefault(); return newVideo(); }
+  if (e.ctrlKey && k === 'o'){ e.preventDefault(); return pickFiles(cur.vid); }
+  if (e.ctrlKey && e.key === ','){ e.preventDefault(); return openSettings(); }
+  if (e.ctrlKey || e.altKey || !V || !$('#pane')) return;
+  const l = V.lines.find(x => x.id === cur.line), t = l && l.takes.find(x => x.id === cur.take);
+  if (e.code === 'Space'){ e.preventDefault(); document.activeElement?.blur?.(); togglePlay(); }
+  else if (e.key === 'ArrowDown'){ e.preventDefault(); moveLine(1); }
+  else if (e.key === 'ArrowUp'){ e.preventDefault(); moveLine(-1); }
+  else if (e.key === 'ArrowRight'){ e.preventDefault(); moveTake(dirOf(l && l.text) === 'rtl' ? -1 : 1); }
+  else if (e.key === 'ArrowLeft'){ e.preventDefault(); moveTake(dirOf(l && l.text) === 'rtl' ? 1 : -1); }
+  else if ((k === 'a' || e.key === 'Enter') && t && !t.rejected){ e.preventDefault(); keepTake(t.id); }
+  else if (k === 'r' && t){ rejectTake(t.id, !t.rejected); }
+  else if (k === 's' && l){ reshoot(l); }
+  else if (k === 'e' && l){ $('#lNote') && $('#lNote').click(); e.preventDefault(); }
+  else if (k === 'y' && t && t.ask){ answer(t.id, true); }
+  else if (k === 'f'){ openFiles(); }
+  else if (e.key === '>' || e.key === '<'){ const i = RATES.indexOf(rate); const n = RATES[Math.max(0, Math.min(RATES.length - 1, (i < 0 ? 1 : i) + (e.key === '>' ? 1 : -1)))]; setRate(n); }
+  else if (/^[1-9]$/.test(e.key) && l && l.takes[+e.key - 1]){ cur.take = l.takes[+e.key - 1].id; vKey.pane = ''; updateVideo(); playTake(); }
 });
 
-hydrateIcons();
+// ---------- start ----------
+hydrateIcons(); applyLayout();
+if (D){
+  D.engine().then(setEngine); D.on('engine', setEngine);
+  D.update().then(u => { U = u; renderUpd(); });
+  D.on('upd', u => { const was = U.s; U = u; renderUpd(); if (u.s === 'ready' && was !== 'ready') toast('spark', `TakeReview ${u.v} is ready`, 'Restart now', () => D.installUpdate(), 0); });
+} else { const u = new URL(qs.get('engine') || location.origin); setEngine({state:'ready', port:+u.port, token:qs.get('t')}); }
 renderMain(); poll();

@@ -7,30 +7,29 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#9D8CFF"/><stop offset="1" stop-color="#6A55F5"/></linearGradient>
+<symbol id="logo" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="url(#lg)"/><path d="M10 9.5v13l9.5-6.5z" fill="#fff"/><path d="M19.5 20.5l2.4 2.4 4.6-5.4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol></defs></svg>
 <header class="titlebar">
-  <div class="brand">
-    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="url(#lg)"/><path d="M10 9.5v13l9.5-6.5z" fill="#fff"/><path d="M19.5 20.5l2.4 2.4 4.6-5.4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><defs><linearGradient id="lg" x1="0" y1="0" x2="32" y2="32"><stop offset="0" stop-color="#9D8CFF"/><stop offset="1" stop-color="#6A55F5"/></linearGradient></defs></svg>
-    <span>TakeReview</span>
-  </div>
+  <button class="tb-ic" id="tSide"><i data-i="sidebar"></i></button>
+  <div class="brand"><svg class="logo"><use href="#logo"/></svg><span>TakeReview</span></div>
   <div class="engine" id="engine"><span class="dot"></span><span id="engineText">Starting…</span></div>
-  <div class="tb-actions">
-    <button class="tb-btn" id="addFiles" title="Add files (Ctrl+O)"><i data-i="filePlus"></i><span>Add files</span></button>
-    <button class="tb-btn" id="addFolder" title="Add a folder"><i data-i="folder"></i><span>Add folder</span></button>
-    <button class="tb-btn icon" id="openSettings" title="Settings (Ctrl+,)"><i data-i="gear"></i><span class="upd-dot" id="updDot" hidden></span></button>
-  </div>
+  <button class="tb-ic" id="tFull" style="margin-inline-start:auto"><i data-i="expand"></i></button>
 </header>
 <div class="layout">
-  <aside class="side">
-    <div class="side-head">
-      <div class="sh-text"><h2>Files</h2><p id="sideSummary">Nothing yet</p></div>
-      <button class="btn small" id="retryFailed" hidden></button>
+  <aside class="side" id="side">
+    <div class="side-top">
+      <button class="new-video" id="newVideo" title="New video"><i data-i="plus"></i><span>New video</span></button>
+      <button class="icon-btn ghost" id="newGroup" title="New group"><i data-i="folderPlus"></i></button>
     </div>
-    <div class="overall"><div class="bar"><span id="overallBar"></span></div></div>
-    <div class="files" id="files"></div>
+    <nav class="tree" id="tree"></nav>
+    <div class="side-foot">
+      <button class="side-row" id="openSettings" title="Settings"><i data-i="gear"></i><span>Settings</span><span class="upd-dot" id="updDot" hidden></span></button>
+    </div>
   </aside>
   <main class="main" id="main"></main>
 </div>
-<div class="drop-overlay" id="dropOverlay"><div><i data-i="download"></i><h2>Drop to add</h2><p>Videos, audio, or whole folders</p></div></div>
+<div class="drop-overlay" id="dropOverlay"></div>
+<div class="menu" id="menu" role="menu"></div>
 <div class="modal-wrap" id="modalWrap"><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast"><span id="toastIcon"></span><span id="toastText"></span><button class="btn small primary" id="toastAct" hidden></button></div>
 <script src="icons.js"></script>

@@ -1,7 +1,7 @@
 {
   "name": "takereview",
   "productName": "TakeReview",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Review raw takes fast: transcribe, compare repeats, keep the best.",
   "main": "main.js",
   "author": "TakeReview",

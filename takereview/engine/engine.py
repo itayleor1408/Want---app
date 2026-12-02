@@ -19,7 +19,7 @@ os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
 os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
 os.environ.setdefault("HF_HUB_DISABLE_XET", "1")   # plain HTTPS downloads: predictable progress, fewer moving parts
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 
 
 def selftest():

@@ -16,9 +16,9 @@ def make_media(d):
         r = subprocess.run([ff, "-loglevel", "error", "-y", *args, os.path.join(d, name)], capture_output=True)
         if r.returncode == 0: made.append(name)
         else: print("  (skipped", name, r.stderr.decode()[-200:].strip(), ")")
-    run(["-f", "lavfi", "-i", "testsrc2=size=640x360:rate=25", "-f", "lavfi", "-i", "sine=f=300", "-t", "12", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac"], "take_A.mp4")
-    run(["-f", "lavfi", "-i", "smptebars=size=360x640:rate=30", "-f", "lavfi", "-i", "sine=f=500", "-t", "8", "-c:v", "libx265", "-tag:v", "hvc1", "-pix_fmt", "yuv420p", "-c:a", "aac"], "IMG_0001.MOV")
-    run(["-f", "lavfi", "-i", "sine=f=200", "-t", "6"], "voice ×.wav")   # non-ASCII name on purpose
+    run(["-f", "lavfi", "-i", "testsrc2=size=640x360:rate=25", "-f", "lavfi", "-i", "sine=f=300", "-t", "34", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac"], "take_A.mp4")
+    run(["-f", "lavfi", "-i", "smptebars=size=360x640:rate=30", "-f", "lavfi", "-i", "sine=f=500", "-t", "20", "-c:v", "libx265", "-tag:v", "hvc1", "-pix_fmt", "yuv420p", "-c:a", "aac"], "IMG_0001.MOV")
+    run(["-f", "lavfi", "-i", "sine=f=200", "-t", "16"], "narration ×.wav")   # non-ASCII name on purpose
     open(os.path.join(d, "broken.mp4"), "wb").write(os.urandom(4000))
     open(os.path.join(d, "notes.txt"), "w").write("not media")
     return made
@@ -39,25 +39,28 @@ def main():
         req = urllib.request.Request(f"{base}/api/{tok}/{name}", data=json.dumps(list(args)).encode(), method="POST")
         with urllib.request.urlopen(req, timeout=30) as r: return json.load(r)
     ok = False
-    try:
-        api("add_paths", [media])
+    def wait_files(vid, n, label):
         t0 = time.time(); alerts = []
         while time.time() - t0 < 180:
             st = api("state"); alerts += st["alerts"]
-            fs = st["files"]
-            if len(fs) == len(made) and all(f["status"] in ("done", "error") for f in fs) \
+            v = api("video", vid); fs = v["files"]
+            if len(fs) == n and all(f["status"] in ("done", "error") for f in fs) \
                and all(f["proxy_status"] in ("ready", "not_needed", "error") for f in fs):
-                break
+                return st, v, alerts
             time.sleep(0.5)
-        else:
-            raise SystemExit(f"timeout: {st}")
+        raise SystemExit(f"timeout ({label}): {fs}")
+    try:
+        # 1. a new video from the first take only, 2. more takes later into the same video
+        first = sorted(made)[0]
+        vid = api("add_paths", None, [os.path.join(media, first)])["video_id"]
+        st, v, alerts = wait_files(vid, 1, "first file")
+        lines_before = [l for l in v["lines"] if l["kind"] == "line"]
+        api("add_paths", vid, [media])
+        st, v, more = wait_files(vid, len(made), "all files"); alerts += more
+        fs = v["files"]
         for f in fs:
             assert f["status"] == "done", f
             assert f["proxy_status"] in ("ready", "not_needed"), f
-            assert f["segments"] > 0, f
-            tr = api("transcript", f["id"])
-            assert tr and tr[0]["words"], tr[:1]
-            # media and thumbnails are served with Range support
             req = urllib.request.Request(f"{st['media']}{f['id']}", headers={"Range": "bytes=0-99"})
             with urllib.request.urlopen(req) as r: assert r.status == 206 and len(r.read()) == 100
             if f["has_video"]:
@@ -66,13 +69,51 @@ def main():
         assert all(f["proxy_status"] == "ready" for f in hevc), hevc
         body = " ".join(a["body"] for a in alerts)
         assert "broken.mp4" in body and "notes.txt" in body, alerts
+        # the copy
+        L = v["lines"]; lines = [l for l in L if l["kind"] == "line"]
+        assert lines and all(l["takes"] for l in L)
+        multi = [l for l in lines if len(l["takes"]) > 1]
+        # spoken order follows the full run-through (take_A holds the whole script)
+        if "take_A.mp4" in made:
+            full = next(f["id"] for f in fs if f["name"] == "take_A.mp4")
+            seq = [l["id"] for l in lines if any(t["file_id"] == full and not t["ask"] for t in l["takes"])]
+            assert seq == sorted(seq, key=lambda i: [l["id"] for l in lines].index(i)), "lines are not in spoken order"
+            starts = {l["id"]: min(t["start"] for t in l["takes"] if t["file_id"] == full and not t["ask"]) for l in lines if l["id"] in seq}
+            assert [starts[i] for i in seq] == sorted(starts[i] for i in seq), ("order", [(l["text"], starts.get(l["id"])) for l in lines])
+        assert multi, "repeated lines were not grouped"
+        same_file = [l for l in lines if len({t["file_id"] for t in l["takes"]}) < len(l["takes"])]
+        assert same_file, "repeats inside one clip were not split into separate takes"
+        assert len(lines) >= len(lines_before)
+        sv = [x for x in st["videos"] if x["id"] == vid][0]
+        assert sv["title"] != "New video", sv          # auto title from the first line
+        # decisions
+        l0 = multi[0]; t0, t1 = l0["takes"][0], l0["takes"][1]
+        assert api("keep", l0["id"], t1["id"])
+        assert api("reject", t0["id"], True)
+        l1 = lines[-1]; assert api("reshoot", l1["id"], True); assert api("note", l1["id"], "needs more energy")
+        asks = [t for l in L for t in l["takes"] if t["ask"] and l["id"] not in (l0["id"], l1["id"])]
+        if asks: assert api("answer", asks[0]["id"], False)
+        api("keep_singles", vid)
+        v2 = api("video", vid)
+        k = {l["id"]: l for l in v2["lines"]}
+        assert k[l0["id"]]["status"] == "approved" and k[l0["id"]]["keep_take_id"] == t1["id"]
+        assert k[l1["id"]]["status"] == "reshoot" and k[l1["id"]]["note"] == "needs more energy"
+        # groups and organisation
+        g = api("create_group", "Client A"); assert api("move_video", vid, g)
+        st = api("state"); assert [x for x in st["videos"] if x["id"] == vid][0]["group_id"] == g
+        assert api("rename_video", vid, "Spring promo")
         # a bad token is refused
         try:
             urllib.request.urlopen(urllib.request.Request(f"{base}/api/wrong/state", data=b"[]", method="POST")); raise AssertionError("no auth")
         except urllib.error.HTTPError as e: assert e.code == 404
-        assert api("retry_failed") is True
+        # removing a file removes its takes, never the file on disk
+        fid = fs[-1]["id"]; path = fs[-1]["path"]
+        assert api("remove_file", fid) and os.path.exists(path)
+        v3 = api("video", vid); assert all(t["file_id"] != fid for l in v3["lines"] for t in l["takes"])
         ok = True
-        print(f"ENGINE PASS: {len(fs)} files ({', '.join(made)}), previews for HEVC: {len(hevc)}, pop-ups: {len(alerts)}")
+        print(f"ENGINE PASS: {len(fs)} files, {len(lines)} lines ({len(multi)} with several takes, "
+              f"{len(same_file)} repeated inside one clip), {len(asks)} question(s), "
+              f"{sum(1 for l in L if l['kind'] == 'aside')} aside(s), HEVC previews: {len(hevc)}")
     finally:
         if not ok:
             errlog.seek(0); print("---- engine log ----\n" + errlog.read().decode("utf-8", "replace")[-12000:])

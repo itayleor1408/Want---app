@@ -1,7 +1,7 @@
 """Background workers: one transcription queue (GPU, one file at a time) and one preview queue."""
 import os, threading, time, traceback
 from .log import log
-from . import media, settings, gpu
+from . import media, settings, gpu, copy
 from .paths import models_dir
 
 MODELS = {
@@ -162,10 +162,17 @@ class Engine:
         return info.language
 
 class FakeEngine:
-    """TAKEREVIEW_FAKE=1: no model, deterministic text. For UI testing without a GPU."""
+    """TAKEREVIEW_FAKE=1: no model. Speaks scripted takes (repeats, false starts, asides) for testing."""
     device = "fake"
-    LINES = ["שלום, אני מציג לכם את המוצר החדש שלנו.", "שלום, אני מציג לכם את המוצר החדש שלנו", "Welcome to the new season of our show.",
-             "המוצר הזה ישנה לכם את הבוקר.", "אממ... המוצר הזה ישנה לכם את הבוקר.", "Try it today, link in bio."]
+    L = ["שלום, אני מציג לכם את המוצר החדש שלנו.",
+         "הוא עוזר לכם להתארגן בבוקר בתוך דקה.",
+         "המוצר הזה ישנה לכם את הבוקר.",
+         "נסו אותו היום, הקישור בביו."]
+    PLANS = [
+        [L[0], "שלום, אני מציג", L[0], L[1], "אממ, המוצר הזה ישנה לכם את הבוקר.", "עוד פעם.", L[2], L[3]],
+        [L[1], "ועכשיו הוא מגיע גם בצבע שחור.", L[3], "נסו אותו היום. הקישור נמצא בביו."],
+        ["שלום, אני רוצה להראות לכם משהו חדש שלנו.", L[2], "Try it today, link in bio."],
+    ]
     def __init__(self, cb, notify):
         self.cb = cb; self.prep = new_prep(); self.lock = threading.Lock()
     def load(self, s):
@@ -181,14 +188,17 @@ class FakeEngine:
             self.prep["stage"] = "loading"; self.cb("Loading the speech model on the GPU…"); time.sleep(0.6)
             self.prep.update(stage="ready", device="cuda", model=pick_model(s))
     def run(self, path, language, on_segment, on_progress, duration, on_stage):
+        import zlib
         on_stage("Reading audio"); audio = media.decode_audio16k(path); duration = len(audio) / 16000
         on_stage("Transcribing")
-        t, i = 0.4, 0
-        while t < duration - 1:
-            text = self.LINES[i % len(self.LINES)]; ws = text.split(); dur = 0.38 * len(ws)
-            words = [(round(t + k * 0.38, 2), round(t + k * 0.38 + 0.33, 2), w, 0.55 if "אממ" in w else 0.95) for k, w in enumerate(ws)]
-            on_segment(i, round(t, 2), round(min(t + dur, duration), 2), text, words)
-            on_progress(min(0.99, (t + dur) / duration)); t += dur + 0.9; i += 1; time.sleep(0.25)
+        plan = self.PLANS[zlib.crc32(os.path.basename(path).encode()) % len(self.PLANS)]
+        t = 0.5
+        for i, text in enumerate(plan):
+            ws = text.split(); dur = 0.36 * len(ws)
+            if t + dur > duration - 0.2: break
+            words = [(round(t + k * 0.36, 2), round(t + k * 0.36 + 0.3, 2), w, 0.45 if "אממ" in w else 0.95) for k, w in enumerate(ws)]
+            on_segment(i, round(t, 2), round(t + dur, 2), text, words)
+            on_progress(min(0.99, (t + dur) / duration)); t += dur + 1.0; time.sleep(0.15)
         return "he"
 
 class Workers:
@@ -199,6 +209,10 @@ class Workers:
         self.engine = (FakeEngine if os.environ.get("TAKEREVIEW_FAKE") else Engine)(cb, notify)
         self.wake_t, self.wake_p = threading.Event(), threading.Event()
         self.cancel_ids = set()
+        self.events = []
+        # Files transcribed before videos existed (or interrupted mid-merge) get merged now.
+        for f in db.q("SELECT id FROM files WHERE status='done' AND video_id IS NOT NULL AND id NOT IN (SELECT DISTINCT file_id FROM takes) ORDER BY added_at, id"):
+            self.build_copy(f["id"]); self.events.clear()
         threading.Thread(target=self._prepare, daemon=True).start()
         threading.Thread(target=self._loop_transcribe, daemon=True).start()
         threading.Thread(target=self._loop_proxy, daemon=True).start()
@@ -237,6 +251,7 @@ class Workers:
                 lang = self.engine.run(f["path"], s["language"], on_seg, lambda p: self.db.update(fid, progress=p),
                                        f["duration"], on_stage)
                 self.db.update(fid, status="done", progress=1, language=lang, finished_at=time.time())
+                self.build_copy(fid)
                 log.info("transcribed %s in %.1fs (%s)", f["name"], time.time() - t0, self.engine.device)
             except InterruptedError:
                 self.cancel_ids.discard(fid); log.info("cancelled %s", f["name"])
@@ -252,6 +267,23 @@ class Workers:
                                 f"{e}\n\n{n + 1} file(s) are waiting. Fix the problem, then press “Retry failed”.")
                 else:
                     self.notify("error", "Transcription failed", f"{f['name']}: {e}")
+
+    def build_copy(self, fid):
+        """Merge a finished file into its video's copy and tell the user what changed."""
+        f = self.db.file(fid)
+        if not f or not f["video_id"]: return
+        try:
+            st = copy.assign_file(self.db, f["video_id"], fid)
+        except Exception:
+            log.error("building the copy failed for %s\n%s", f["name"], traceback.format_exc())
+            self.notify("error", "Could not sort the takes", f"{f['name']}: see Settings → Log."); return
+        v = self.db.q("SELECT * FROM videos WHERE id=?", (f["video_id"],))
+        if v and v[0]["auto_title"]:
+            first = self.db.q("SELECT text FROM lines WHERE video_id=? AND kind='line' ORDER BY position LIMIT 1", (f["video_id"],))
+            if first: self.db.x("UPDATE videos SET title=? WHERE id=?", (copy.title_from(first[0]["text"]), f["video_id"]))
+        self.db.x("UPDATE videos SET updated_at=? WHERE id=?", (time.time(), f["video_id"]))
+        self.events.append({"video_id": f["video_id"], "file": f["name"], **st})
+        log.info("copy: %s -> %s", f["name"], st)
 
     def _loop_proxy(self):
         while True:

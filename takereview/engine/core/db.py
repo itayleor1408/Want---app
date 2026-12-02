@@ -2,15 +2,28 @@
 import sqlite3, threading, time
 from .paths import db_file
 
-SCHEMA = """
+FILES = """
 CREATE TABLE IF NOT EXISTS files(
-  id INTEGER PRIMARY KEY, path TEXT UNIQUE, name TEXT, size INTEGER, ext TEXT,
+  id INTEGER PRIMARY KEY, video_id INTEGER, path TEXT, name TEXT, size INTEGER, ext TEXT,
   duration REAL, has_video INTEGER, vcodec TEXT, width INTEGER, height INTEGER,
   status TEXT DEFAULT 'queued',      -- queued | loading | transcribing | done | error
   progress REAL DEFAULT 0, error TEXT, language TEXT, model TEXT,
   proxy_status TEXT DEFAULT 'none',  -- none | queued | making | ready | error | not_needed
   proxy_progress REAL DEFAULT 0, proxy_path TEXT,
-  added_at REAL, finished_at REAL);
+  added_at REAL, finished_at REAL, verdict TEXT,
+  UNIQUE(video_id, path));
+"""
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS groups(id INTEGER PRIMARY KEY, name TEXT, collapsed INTEGER DEFAULT 0, created_at REAL);
+CREATE TABLE IF NOT EXISTS videos(id INTEGER PRIMARY KEY, title TEXT, auto_title INTEGER DEFAULT 1, group_id INTEGER,
+  created_at REAL, updated_at REAL);
+CREATE TABLE IF NOT EXISTS lines(id INTEGER PRIMARY KEY, video_id INTEGER, position REAL, kind TEXT DEFAULT 'line',
+  text TEXT, status TEXT DEFAULT 'open', keep_take_id INTEGER, note TEXT, fresh INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS takes(id INTEGER PRIMARY KEY, video_id INTEGER, line_id INTEGER, file_id INTEGER,
+  start REAL, end REAL, text TEXT, words TEXT, sim REAL, ask INTEGER DEFAULT 0, hints TEXT, rejected INTEGER DEFAULT 0);
+CREATE INDEX IF NOT EXISTS takes_line ON takes(line_id);
+CREATE INDEX IF NOT EXISTS takes_video ON takes(video_id);
+CREATE INDEX IF NOT EXISTS lines_video ON lines(video_id);
 CREATE TABLE IF NOT EXISTS segments(
   file_id INTEGER, idx INTEGER, start REAL, end REAL, text TEXT, PRIMARY KEY(file_id, idx));
 CREATE TABLE IF NOT EXISTS words(
@@ -24,7 +37,25 @@ class DB:
         self.c = sqlite3.connect(str(path or db_file()), check_same_thread=False)
         self.c.row_factory = sqlite3.Row
         self.c.execute("PRAGMA journal_mode=WAL")
-        self.c.executescript(SCHEMA)
+        self.rev = 1
+        ver = self.c.execute("PRAGMA user_version").fetchone()[0]
+        has_files = self.c.execute("SELECT name FROM sqlite_master WHERE name='files'").fetchone()
+        if has_files and ver < 3:
+            # 0.3.0: files belong to videos. Rebuild the table (old one had a global UNIQUE path).
+            self.c.execute("ALTER TABLE files RENAME TO files_old")
+        self.c.executescript(FILES + SCHEMA)
+        self.migrated = False
+        if has_files and ver < 3:
+            cols = [r[1] for r in self.c.execute("PRAGMA table_info(files_old)")]
+            keep = [c for c in cols if c != "video_id"]
+            self.c.execute(f"INSERT INTO files({','.join(keep)}) SELECT {','.join(keep)} FROM files_old")
+            self.c.execute("DROP TABLE files_old")
+            if self.c.execute("SELECT COUNT(*) FROM files").fetchone()[0]:
+                now = time.time()
+                vid = self.c.execute("INSERT INTO videos(title, auto_title, created_at, updated_at) VALUES('My first video', 1, ?, ?)",
+                                     (now, now)).lastrowid
+                self.c.execute("UPDATE files SET video_id=?", (vid,))
+                self.migrated = True
         # Work that was interrupted by closing the app goes back in the queue.
         self.c.execute("UPDATE files SET status='queued', progress=0 WHERE status IN ('loading','transcribing')")
         self.c.execute("UPDATE files SET proxy_status='queued' WHERE proxy_status='making'")
@@ -32,8 +63,11 @@ class DB:
         if ver < 2:
             # 0.1.0 failed every file on new PyAV versions; give those files another go.
             self.c.execute("UPDATE files SET status='queued', progress=0, error=NULL WHERE status='error'")
-            self.c.execute("PRAGMA user_version=2")
+        self.c.execute("PRAGMA user_version=3")
         self.c.commit()
+
+    def bump(self):
+        self.rev += 1
 
     def q(self, sql, args=()):
         with self.lock:
@@ -41,16 +75,16 @@ class DB:
 
     def x(self, sql, args=()):
         with self.lock:
-            cur = self.c.execute(sql, args); self.c.commit(); return cur
+            cur = self.c.execute(sql, args); self.c.commit(); self.rev += 1; return cur
 
     def add_file(self, info: dict):
         with self.lock:
             cur = self.c.execute(
-                "INSERT OR IGNORE INTO files(path,name,size,ext,duration,has_video,vcodec,width,height,added_at,proxy_status)"
-                " VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-                (info["path"], info["name"], info["size"], info["ext"], info["duration"], int(info["has_video"]),
+                "INSERT OR IGNORE INTO files(video_id,path,name,size,ext,duration,has_video,vcodec,width,height,added_at,proxy_status)"
+                " VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                (info["video_id"], info["path"], info["name"], info["size"], info["ext"], info["duration"], int(info["has_video"]),
                  info.get("vcodec"), info.get("width"), info.get("height"), time.time(), info["proxy_status"]))
-            self.c.commit()
+            self.c.commit(); self.rev += 1
             return cur.lastrowid if cur.rowcount else None
 
     def update(self, fid, **kw):
@@ -71,7 +105,7 @@ class DB:
             self.c.execute("INSERT OR REPLACE INTO segments VALUES(?,?,?,?,?)", (fid, idx, start, end, text))
             self.c.executemany("INSERT OR REPLACE INTO words VALUES(?,?,?,?,?,?,?)",
                                [(fid, idx, i, w[0], w[1], w[2], w[3]) for i, w in enumerate(words)])
-            self.c.commit()
+            self.c.commit(); self.rev += 1
 
     def transcript(self, fid):
         segs = self.q("SELECT idx,start,end,text FROM segments WHERE file_id=? ORDER BY idx", (fid,))
@@ -83,5 +117,5 @@ class DB:
 
     def remove(self, fid):
         with self.lock:
-            for t in ("words", "segments"): self.c.execute(f"DELETE FROM {t} WHERE file_id=?", (fid,))
-            self.c.execute("DELETE FROM files WHERE id=?", (fid,)); self.c.commit()
+            for t in ("words", "segments", "takes"): self.c.execute(f"DELETE FROM {t} WHERE file_id=?", (fid,))
+            self.c.execute("DELETE FROM files WHERE id=?", (fid,)); self.c.commit(); self.rev += 1
