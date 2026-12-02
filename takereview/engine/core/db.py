@@ -56,6 +56,9 @@ class DB:
                                      (now, now)).lastrowid
                 self.c.execute("UPDATE files SET video_id=?", (vid,))
                 self.migrated = True
+        # Columns added after 0.3.0
+        have = {r[1] for r in self.c.execute("PRAGMA table_info(takes)")}
+        if "fixes" not in have: self.c.execute("ALTER TABLE takes ADD COLUMN fixes TEXT")
         # Work that was interrupted by closing the app goes back in the queue.
         self.c.execute("UPDATE files SET status='queued', progress=0 WHERE status IN ('loading','transcribing')")
         self.c.execute("UPDATE files SET proxy_status='queued' WHERE proxy_status='making'")

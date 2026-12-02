@@ -8,7 +8,8 @@ DEFAULTS = {
     "accent": "violet",        # violet | blue | green | amber | rose
     "text_size": "m",          # s | m | l
     "theme": "dark",           # dark | black
-    "make_previews": True,     # build smooth H.264 previews for iPhone HEVC / MKV
+    "make_previews": True,
+    "fix_spelling": True,      # takes of one line correct each other's mis-heard words     # build smooth H.264 previews for iPhone HEVC / MKV
 }
 _lock = threading.Lock()
 

@@ -40,13 +40,25 @@ class Api:
             (SELECT COUNT(*) FROM files f WHERE f.video_id=v.id) files,
             (SELECT COUNT(*) FROM files f WHERE f.video_id=v.id AND f.status IN ('queued','loading','transcribing')) working,
             (SELECT COUNT(*) FROM files f WHERE f.video_id=v.id AND f.status='error') failed,
-            (SELECT AVG(CASE WHEN f.status='done' THEN 1.0 WHEN f.status='transcribing' THEN f.progress ELSE 0 END)
-               FROM files f WHERE f.video_id=v.id) progress
+            (SELECT SUM(CASE WHEN f.status IN ('done','error') THEN f.duration WHEN f.status='transcribing' THEN f.duration*f.progress ELSE 0 END)
+               / MAX(SUM(f.duration), 0.001) FROM files f WHERE f.video_id=v.id) progress
           FROM videos v ORDER BY v.created_at DESC, v.id DESC""")
         groups = db.q("SELECT id, name, collapsed FROM groups ORDER BY created_at, id")
+        # Time left per video: the work queue is shared, so a video waits for the recordings ahead of it.
+        speed = self._workers.speed
+        if speed is None:
+            dev = self._workers.engine.prep.get("device")
+            speed = 25.0 if dev == "cuda" else 2.0 if dev == "cpu" else None
+        cum, finish = 0.0, {}
+        for f in db.q("SELECT video_id, duration, status, progress FROM files WHERE status IN ('queued','loading','transcribing') ORDER BY added_at, id"):
+            cum += (f["duration"] or 0) * (1 - (f["progress"] or 0)) + 1.5
+            finish[f["video_id"]] = cum
+        warm = self._workers.engine.prep.get("stage") != "ready"
+        for v in videos:
+            v["eta"] = None if (v["id"] not in finish or not speed or warm) else round(finish[v["id"]] / speed)
         with self._alock: alerts, self._alerts = self._alerts, []
         events, self._workers.events[:] = list(self._workers.events), []
-        return {"videos": videos, "groups": groups, "rev": db.rev, "engine": self._workers.engine_status,
+        return {"videos": videos, "groups": groups, "rev": db.rev, "speed": self._workers.speed, "engine": self._workers.engine_status,
                 "importing": self._importing, "alerts": alerts, "events": events,
                 "media": self._media, "thumbs": self._media.replace("/media/", "/thumb/"),
                 "prep": self._workers.engine.prep, "version": self._version}
@@ -62,11 +74,12 @@ class Api:
             "SELECT file_id, COUNT(*) n FROM segments WHERE file_id IN (SELECT id FROM files WHERE video_id=?) GROUP BY file_id", (vid,))}
         for f in files: f["segments"] = seg.get(f["id"], 0)
         lines = db.q("SELECT id, position, kind, text, status, keep_take_id, note, fresh FROM lines WHERE video_id=? ORDER BY position", (vid,))
-        takes = db.q("SELECT id, line_id, file_id, start, end, text, sim, ask, hints, rejected FROM takes WHERE video_id=? "
+        takes = db.q("SELECT id, line_id, file_id, start, end, text, sim, ask, hints, rejected, fixes FROM takes WHERE video_id=? "
                      "ORDER BY file_id, start", (vid,))
         by = {}
         for t in takes:
-            t["hints"] = json.loads(t["hints"] or "{}"); by.setdefault(t["line_id"], []).append(t)
+            t["hints"] = json.loads(t["hints"] or "{}"); t["fixes"] = json.loads(t["fixes"] or "[]")
+            by.setdefault(t["line_id"], []).append(t)
         for l in lines:
             l["takes"] = by.get(l["id"], [])
             if l["takes"]: l["text"] = copy.display_text(l, l["takes"])
@@ -205,6 +218,20 @@ class Api:
     def answer(self, take_id, same):
         return copy.answer_question(self._db, int(take_id), bool(same))
 
+    def line_snapshot(self, line_id):
+        """Everything a decision can change on one line, so the window can undo it."""
+        l = self._db.q("SELECT id, status, keep_take_id, note FROM lines WHERE id=?", (int(line_id),))
+        if not l: return None
+        l = l[0]; l["rejected"] = [r["id"] for r in self._db.q("SELECT id FROM takes WHERE line_id=? AND rejected=1", (l["id"],))]
+        return l
+
+    def restore_line(self, snap):
+        lid = int(snap["id"])
+        self._db.x("UPDATE lines SET status=?, keep_take_id=?, note=? WHERE id=?", (snap["status"], snap["keep_take_id"], snap.get("note"), lid))
+        self._db.x("UPDATE takes SET rejected=0 WHERE line_id=?", (lid,))
+        for tid in snap.get("rejected", []): self._db.x("UPDATE takes SET rejected=1 WHERE id=?", (int(tid),))
+        return True
+
     def keep_singles(self, video_id):
         """Keeps the only take of every open line that has exactly one usable take and no open question."""
         rows = self._db.q("""SELECT l.id, MIN(t.id) tid FROM lines l JOIN takes t ON t.line_id=l.id AND t.rejected=0
@@ -219,6 +246,13 @@ class Api:
         s["_log_dir"] = str(log_file().parent); return s
 
     def save_settings(self, changes):
-        settings.save(changes or {}); self._workers.kick(); return self.get_settings()
+        before = settings.load().get("fix_spelling", True)
+        settings.save(changes or {}); self._workers.kick()
+        if "fix_spelling" in (changes or {}) and bool(changes["fix_spelling"]) != before:
+            with self._db.lock:
+                copy.consensus_fix(self._db, [r["id"] for r in self._db.c.execute("SELECT id FROM lines")], bool(changes["fix_spelling"]))
+                self._db.c.commit()
+            self._db.bump()
+        return self.get_settings()
 
     def log_text(self): return tail()

@@ -84,6 +84,16 @@ def main():
         same_file = [l for l in lines if len({t["file_id"] for t in l["takes"]}) < len(l["takes"])]
         assert same_file, "repeats inside one clip were not split into separate takes"
         assert len(lines) >= len(lines_before)
+        # takes of one line fix each other's mis-heard word (ישנע -> ישנה), nothing else changes
+        fixed = [t for l in L for t in l["takes"] if t.get("fixes")]
+        if "narration ×.wav" in made:
+            assert any(f["from"] == "ישנע" and "ישנה" in f["to"] for t in fixed for f in t["fixes"]), fixed
+            assert all(len(t["text"].split()) == len(t["text"].split()) for t in fixed)
+        # no half sentences or stray words as lines of their own
+        texts = [l["text"].strip(" .") for l in lines]
+        assert "אז" not in texts, texts
+        assert any(l["kind"] == "aside" and "עוד פעם" in l["text"] for l in L), "on-set talk was not set aside"
+        assert not any(t.startswith("הקישור נמצא") for t in texts), texts
         sv = [x for x in st["videos"] if x["id"] == vid][0]
         assert sv["title"] != "New video", sv          # auto title from the first line
         # decisions

@@ -34,20 +34,24 @@ const dirOf = s => isHeb(s) ? 'rtl' : 'ltr';
 const plural = (n, a, b) => `${n} ${n === 1 ? a : (b || a + 's')}`;
 const normTok = w => w.toLowerCase().replace(/[֑-ׇ]/g, '').replace(/[^\p{L}\p{N}]/gu, '');
 const PAD = 0.15, PAD_END = 0.3;
+const fmtEtaShort = s => s == null ? '' : s < 60 ? '<1 min left' : s < 3600 ? `${Math.round(s / 60)} min left` : `${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min left`;
+const fmtEta = s => s == null ? '' : s < 45 ? 'less than a minute left' : s < 90 ? 'about a minute left' : s < 3600 ? `about ${Math.round(s / 60)} min left` : `about ${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min left`;
 const RATES = [0.75, 1, 1.25, 1.5, 1.75, 2];
 let rate = store.get('tr.rate', 1);
 const fmtRate = x => (x === 1 ? '1' : String(x)) + '×';
 
 // Words of `text` that are not in `ref` (longest common subsequence on normalised words).
-function diffHTML(text, ref){
+function diffHTML(text, ref, fixes){
   const a = text.split(/\s+/).filter(Boolean);
-  if (!ref) return a.map(esc).join(' ');
+  const fx = new Map((fixes || []).map(f => [f.i, f.from]));
+  const word = (w, k, cls) => fx.has(k) ? `<span class="fx ${cls || ''}" title="Heard as “${esc(fx.get(k))}”. Corrected from the other takes of this line.">${esc(w)}</span>` : cls ? `<span class="${cls}">${esc(w)}</span>` : esc(w);
+  if (!ref) return a.map((w, k) => word(w, k)).join(' ');
   const A = a.map(normTok), B = ref.split(/\s+/).filter(Boolean).map(normTok);
   const n = A.length, m = B.length, L = Array.from({length:n+1}, () => new Int16Array(m+1));
   for (let i = n-1; i >= 0; i--) for (let j = m-1; j >= 0; j--) L[i][j] = A[i] && A[i] === B[j] ? L[i+1][j+1] + 1 : Math.max(L[i+1][j], L[i][j+1]);
   const same = new Set(); let i = 0, j = 0;
   while (i < n && j < m){ if (A[i] && A[i] === B[j]){ same.add(i); i++; j++; } else if (L[i+1][j] >= L[i][j+1]) i++; else j++; }
-  return a.map((w, k) => same.has(k) || !A[k] ? esc(w) : `<span class="d">${esc(w)}</span>`).join(' ');
+  return a.map((w, k) => word(w, k, same.has(k) || !A[k] ? '' : 'd')).join(' ');
 }
 
 // ---------- state ----------
@@ -97,7 +101,7 @@ function renderTop(){
 // ---------- sidebar ----------
 function ringSVG(p){ const c = 2 * Math.PI * 7; return `<svg class="ring" viewBox="0 0 18 18"><circle class="bg" cx="9" cy="9" r="7"/><circle class="fg" cx="9" cy="9" r="7" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - p)}"/></svg>`; }
 function vidStatus(v){
-  if (v.working) return {cls:'work', ic:`<svg class="ic spin" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 1-9 9"/></svg>`, sub:`Transcribing ${Math.round((v.progress || 0) * 100)}%`};
+  if (v.working) return {cls:'work', ic:`<svg class="ic spin" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 1-9 9"/></svg>`, sub:`${Math.round((v.progress || 0) * 100)}%${v.eta != null ? ' · ' + fmtEtaShort(v.eta) : ' · transcribing'}`};
   if (v.failed) return {cls:'bad', ic:icon('alert'), sub:plural(v.failed, 'file') + ' failed'};
   if (!v.files) return {cls:'', ic:ringSVG(0), sub:'No takes yet'};
   if (!v.lines) return {cls:'', ic:ringSVG(0), sub:'No speech found'};
@@ -109,10 +113,12 @@ function vidRow(v){
   const s = vidStatus(v);
   const title = renaming && renaming.kind === 'video' && renaming.id === v.id
     ? `<input class="rename" id="renameInput" value="${esc(v.title)}" dir="auto">` : `<span class="t" dir="auto">${esc(v.title)}</span>`;
-  return `<div class="vid ${v.id === cur.vid ? 'sel' : ''}" data-vid="${v.id}" draggable="true" role="button" tabindex="0" title="${esc(v.title)}">
+  const isNew = seenVids && !seenVids.has(v.id); seenVids && seenVids.add(v.id);
+  return `<div class="vid ${v.id === cur.vid ? 'sel' : ''} ${isNew ? 'new' : ''}" data-vid="${v.id}" draggable="true" role="button" tabindex="0" title="${esc(v.title)}">
     <span class="st ${s.cls}">${s.ic}</span><span class="tx">${title}<span class="s">${esc(s.sub)}</span></span>
     <button class="more" data-vmenu="${v.id}" title="More">${icon('more')}</button></div>`;
 }
+let seenVids = null;
 function renderTree(force=false){
   const key = JSON.stringify([S.videos, S.groups, cur.vid, renaming]);
   if (!force && key === treeKey) return; treeKey = key;
@@ -134,6 +140,7 @@ function renderTree(force=false){
   if (loose.length || S.groups.length) h += `<div class="label" data-ungroup="1">Videos</div>`;
   h += loose.map(vidRow).join('');
   tree.innerHTML = h;
+  if (!seenVids) seenVids = new Set(S.videos.map(v => v.id));
   const inp = $('#renameInput');
   if (inp){ inp.focus(); inp.select(); }
 }
@@ -224,7 +231,7 @@ async function newVideo(){
 // ---------- main area ----------
 function openVideo(id){
   if (cur.vid === id && V) return;
-  stopPlayer(); cur = {vid:id, line:null, take:null}; store.set('tr.vid', id);
+  stopPlayer(); cur = {vid:id, line:null, take:null}; store.set('tr.vid', id); copyFlow = true; paneLine = null;
   V = null; vKey = {}; lastRev = -1; filter = 'all'; treeKey = ''; renderTree(); renderMain();
   if (id) fetchVideo();
 }
@@ -305,7 +312,7 @@ function updateVideo(){
   const line = all.find(l => l.id === cur.line);
   if (line && !line.takes.some(t => t.id === cur.take)) cur.take = defaultTake(line);
   const k = {
-    head: JSON.stringify([V.video.title, counts(), V.files.map(f => [f.id, f.status, Math.round(f.progress * 50), f.proxy_status]), filter, S.prep && S.prep.stage, S.prep && [S.prep.model_mb, S.prep.gpu_mb], S.engine]),
+    head: JSON.stringify([V.video.title, counts(), (S.videos.find(x => x.id === V.video.id) || {}).eta, (S.videos.find(x => x.id === V.video.id) || {}).progress, V.files.map(f => [f.id, f.status, Math.round(f.progress * 50), f.proxy_status]), filter, S.prep && S.prep.stage, S.prep && [S.prep.model_mb, S.prep.gpu_mb], S.engine]),
     body: !V.files.length ? 'empty' : 'review',
   };
   if (k.head !== vKey.head){ vKey.head = k.head; renderHead(); applyLayout(); }
@@ -328,9 +335,10 @@ function renderHead(){
     strip = `<div class="working">${icon('download')}<span>Getting ready, one time only</span><div class="bar"><span style="width:${tot ? got / tot * 100 : 0}%"></span></div><span class="sub">${(got/1000).toFixed(1)} of ${(tot/1000).toFixed(1)} GB</span></div>`;
   } else if (working.length){
     const now = working.find(f => f.status !== 'queued') || working[0];
-    const pct = Math.round((now.progress || 0) * 100);
-    const label = now.status === 'loading' ? 'Loading the speech model' : now.status === 'queued' ? 'Waiting to transcribe' : `Listening to ${now.name}`;
-    strip = `<div class="working"><svg class="ic spin" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 1-9 9"/></svg><span dir="auto">${esc(label)}</span><div class="bar"><span style="width:${pct}%"></span></div><span class="sub">${pct}%${working.length > 1 ? ` · ${working.length - 1} more waiting` : ''}</span></div>`;
+    const sv = S.videos.find(x => x.id === V.video.id) || {};
+    const pct = Math.round((sv.progress || 0) * 100);
+    const label = now.status === 'loading' ? 'Loading the speech model' : now.status === 'queued' ? 'Waiting for other videos to finish' : working.length > 1 ? `Transcribing ${working.length} recordings` : `Transcribing ${now.name}`;
+    strip = `<div class="working"><svg class="ic spin" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 1-9 9"/></svg><span dir="auto">${esc(label)}</span><div class="bar"><span style="width:${pct}%"></span></div><span class="sub"><b>${pct}%</b>${sv.eta != null ? ' · ' + fmtEta(sv.eta) : ' · working out the time left…'}</span></div>`;
   } else if (failed.length){
     strip = `<div class="working" style="background:var(--bad-soft);color:var(--bad)">${icon('alert')}<span>${plural(failed.length, 'recording')} could not be transcribed</span><button class="btn small" id="hRetry">${icon('retry')}Try again</button><button class="btn small" id="hFiles2">See files</button></div>`;
   }
@@ -344,9 +352,9 @@ function renderHead(){
     <div class="stats">${c.all ? chip('all', '', 'list', 'All', c.all) + chip('open', '', 'ring', 'To review', c.open) + chip('kept', 'ok', 'check', 'Kept', c.kept)
       + (c.reshoot || filter === 'reshoot' ? chip('reshoot', 'warn', 'camera', 'Re-shoot', c.reshoot) : '') + (c.q || filter === 'q' ? chip('q', 'info', 'help', 'Questions', c.q) : '')
       : `<span class="chip">${icon('list')}No lines yet</span>`}
-      ${c.all ? `<span class="mute" style="margin-inline-start:auto;font-weight:700;font-size:.88em">${decided} of ${c.all} decided</span>` : ''}</div>
+      ${c.all ? `<span class="mute" style="margin-inline-start:auto;font-weight:700;font-size:.88em">${decided} of ${c.all} decided · ${Math.round(decided / c.all * 100)}%</span>` : ''}</div>
     ${strip}<div class="vbar"><span style="width:${c.all ? decided / c.all * 100 : 0}%"></span></div>`;
-  $('#vhead').querySelectorAll('[data-filter]').forEach(b => b.onclick = () => { filter = b.dataset.filter; vKey.head = ''; updateVideo(); });
+  $('#vhead').querySelectorAll('[data-filter]').forEach(b => b.onclick = () => { filter = b.dataset.filter; copyFlow = true; vKey.head = ''; updateVideo(); });
   if ($('#vTitle')) $('#vTitle').onclick = () => { renaming = {kind:'title'}; vKey.head = ''; updateVideo(); const i = $('#titleInput'); i.focus(); i.select(); };
   const ti = $('#titleInput');
   if (ti){
@@ -374,7 +382,8 @@ function renderBody(){
     $('#bFiles').onclick = () => pickFiles(V.video.id); $('#bFolder').onclick = () => pickFolder(V.video.id);
     return;
   }
-  b.innerHTML = `<div class="review"><div class="copy" id="copy"></div><div class="takes" id="pane"><div id="pHead"></div><div id="pbox"></div><div id="pList"></div></div></div>`;
+  b.innerHTML = `<div class="review"><div class="copy" id="copy"></div><div class="rz" id="rzCopy" title="Drag to resize"></div><div class="takes" id="pane"><div id="pHead"></div><div id="pbox"></div><div id="pList"></div></div></div>`;
+  wireCopyEdge();
 }
 
 // ----- the copy (left column) -----
@@ -394,16 +403,17 @@ function renderCopy(){
   const lines = V.lines.filter(l => l.kind === 'line'), asides = V.lines.filter(l => l.kind === 'aside');
   const vis = visibleLines(); const no = new Map(lines.map((l, i) => [l.id, i + 1]));
   const working = V.files.some(f => ['queued','loading','transcribing'].includes(f.status));
-  let h = vis.map(l => lineRow(l, no.get(l.id))).join('');
+  let h = vis.map((l, i) => lineRow(l, no.get(l.id)).replace('<button class="ln', `<button style="--i:${i}" class="ln`)).join('');
   if (!lines.length && working) h = `<div class="copy-empty">${icon('wave')}<br>Listening to your recordings…<br>Lines appear here as each recording is transcribed.</div>`;
   else if (!lines.length) h = `<div class="copy-empty">No speech was found in these recordings.</div>`;
   else if (!vis.length) h = `<div class="copy-empty">No lines here. <button class="btn small" data-filter-all>Show all lines</button></div>`;
   if (working) h += Array.from({length: lines.length ? 2 : 4}, (_, i) => `<div class="skel-ln"><b style="width:20px"></b><div class="l"><b style="width:${68 + (i * 23) % 26}%"></b>${i % 2 ? '' : '<b style="width:42%"></b>'}</div></div>`).join('');
   if (asides.length && filter === 'all'){
-    h += `<button class="asides-h ${showAsides ? 'open' : ''}" id="asidesH"><svg class="ic chev" viewBox="0 0 24 24">${ICONS.chevron}</svg>Off-script (${asides.length}) <span style="font-weight:600">· said between takes, not part of the copy</span></button>`;
+    h += `<button class="asides-h ${showAsides ? 'open' : ''}" id="asidesH" title="Things said between takes, like “again” or “sorry”. Not part of the copy."><svg class="ic chev" viewBox="0 0 24 24">${ICONS.chevron}</svg>Off-script · ${asides.length}</button>`;
     if (showAsides) h += asides.map(l => lineRow(l, '·')).join('');
   }
   box.innerHTML = h; box.scrollTop = scroll;
+  if (copyFlow){ replay(box, 'flow'); copyFlow = false; } else box.classList.remove('flow');
   // Mostly-Hebrew copy reads right to left: numbers on the right, status on the left.
   const rtl = lines.filter(l => isHeb(l.text)).length > lines.length / 2;
   box.dir = rtl ? 'rtl' : 'ltr'; const pane = $('#pane'); if (pane) pane.dir = box.dir;
@@ -413,10 +423,12 @@ function renderCopy(){
 }
 $('#main').addEventListener('click', e => { const ln = e.target.closest('[data-line]'); if (ln) selectLine(+ln.dataset.line); });
 let keyNav = false;
+let autoplay = store.get('tr.autoplay', true);
 function selectLine(id){
   if (cur.line === id) return;
   cur.line = id; const l = V.lines.find(x => x.id === id); cur.take = l ? defaultTake(l) : null;
   updateVideo();
+  if (autoplay && P.el && !document.hidden) playTake();
 }
 function defaultTake(l){
   const k = l.takes.find(t => t.id === l.keep_take_id) || l.takes.find(t => t.ask) || l.takes.find(t => !t.rejected) || l.takes[0];
@@ -436,8 +448,11 @@ function hintChips(t){
   if (h.pace && (h.pace > 3.8 || h.pace < 1.8)) out.push(['', 'gauge', h.pace > 3.8 ? 'Fast' : 'Slow']);
   return out.map(([c, i, l]) => `<span class="hint ${c}">${icon(i)}${esc(l)}</span>`).join('');
 }
+let paneLine = null, justKept = null, copyFlow = true;
+const replay = (el, cls) => { if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
 function renderPane(){
   const ph = $('#pHead'), pl = $('#pList'); if (!ph) return;
+  const changed = paneLine !== cur.line; paneLine = cur.line;
   const l = V.lines.find(x => x.id === cur.line);
   if (!l){
     stopPlayer(); $('#pbox').innerHTML = '';
@@ -469,8 +484,8 @@ function renderPane(){
     return `<div class="take ${x.id === cur.take ? 'focus' : ''} ${kept ? 'kept' : ''} ${x.rejected ? 'rejected' : ''}" data-take="${x.id}">
       <span class="no">${i + 1}</span>
       <div class="body"><div class="src">${icon(f.has_video ? 'film' : 'mic')}<b dir="auto" title="${esc(f.name)}">${esc(f.name)}</b><span>${tc(x.start, true)} – ${tc(x.end, true)}</span><span>· ${(x.end - x.start).toFixed(1)} s</span>${f.verdict === 'bad' ? '<span class="hint w">Bad file</span>' : ''}</div>
-        <div class="tt selectable" dir="${dirOf(x.text)}">${diffHTML(x.text, refFor(x))}</div>
-        <div class="hints">${x.ask ? `<span class="hint q">${icon('help')}Not sure it's this line</span>` : ''}${hintChips(x)}</div></div>
+        <div class="tt selectable" dir="${dirOf(x.text)}">${diffHTML(x.text, refFor(x), x.fixes)}</div>
+        <div class="hints">${x.ask ? `<span class="hint q">${icon('help')}Not sure it's this line</span>` : ''}${x.fixes && x.fixes.length ? `<span class="hint fxh" title="${esc(x.fixes.map(f => `“${f.from}” → “${f.to}”`).join(', '))}">${icon('spark')}${plural(x.fixes.length, 'word')} fixed from other takes</span>` : ''}${hintChips(x)}</div></div>
       <div class="tb">${kept ? `<span class="label-kept">${icon('check')}Kept</span><button class="icon-btn ghost" data-unkeep="${x.id}" title="Undo keep">${icon('undo')}</button>`
         : x.rejected ? `<button class="btn small" data-unreject="${x.id}">${icon('undo')}Undo reject</button>`
         : `<button class="btn small ok" data-keep="${x.id}" title="Keep this take">${icon('check')}Keep</button><button class="icon-btn" data-reject="${x.id}" title="Reject">${icon('x')}</button>`}</div></div>`;
@@ -478,6 +493,8 @@ function renderPane(){
       <button class="btn ${l.status === 'reshoot' ? '' : ''}" id="lReshoot" title="No good version, needs a re-shoot">${icon('camera')}${l.status === 'reshoot' ? 'Undo re-shoot' : 'Needs re-shoot'}</button>
       <button class="btn" id="lNote" title="Add a note">${icon('note')}${l.note ? 'Edit note' : 'Add note'}</button></div>
     <div class="note" id="noteBox" ${l.note ? '' : 'hidden'}><label>${icon('note')}Note for this line</label><textarea id="noteText" dir="auto" placeholder="For example: more energy, slower on the product name">${esc(l.note || '')}</textarea></div>`;
+  if (changed){ replay(ph, 'swap'); replay(pl, 'stagger'); } else pl.classList.remove('stagger');
+  if (justKept){ const c = pl.querySelector(`[data-take="${justKept}"]`); if (c) replay(c, 'pop'); justKept = null; }
   $('#lReshoot').onclick = () => reshoot(l);
   $('#lNote').onclick = () => { $('#noteBox').hidden = false; $('#noteText').focus(); };
   const nt = $('#noteText');
@@ -496,13 +513,24 @@ $('#main').addEventListener('click', e => {
   if (card && !e.target.closest('.selectable')){ const id = +card.dataset.take; if (cur.take === id) togglePlay(); else { cur.take = id; vKey.pane = ''; updateVideo(); playTake(); } }
 });
 
-// ----- decisions -----
+// ----- decisions (every one can be undone with Ctrl+Z or the toast) -----
+const undoStack = [];
+async function remember(lineId, label){ const snap = await api('line_snapshot', lineId); if (snap){ undoStack.push({snap, label, vid:cur.vid}); if (undoStack.length > 100) undoStack.shift(); } }
+async function undo(){
+  const u = undoStack.pop(); if (!u){ toast('undo', 'Nothing to undo', null, null, 1200); return; }
+  await api('restore_line', u.snap);
+  if (u.vid !== cur.vid) openVideo(u.vid);
+  else { await fetchVideo(); keyNav = true; selectLine(u.snap.id); }
+  toast('undo', `Undid: ${u.label}`, null, null, 1500);
+}
 async function keepTake(id){
   const l = V.lines.find(x => x.id === cur.line); if (!l) return;
-  await api('keep', l.id, id); toast('check', 'Kept', null, null, 900);
+  await remember(l.id, 'keep');
+  justKept = id; await api('keep', l.id, id); toast('check', 'Kept', 'Undo', undo, 1800);
   await fetchVideo(); nextOpenLine();
 }
 async function rejectTake(id, on){
+  await remember(cur.line, on ? 'reject' : 'undo reject');
   await api('reject', id, on); await fetchVideo();
   const l = V.lines.find(x => x.id === cur.line);
   if (on && l){
@@ -511,7 +539,7 @@ async function rejectTake(id, on){
     else if (cur.take === id){ cur.take = left[0].id; vKey.pane = ''; updateVideo(); }
   }
 }
-async function reshoot(l){ await api('reshoot', l.id, l.status !== 'reshoot'); const was = l.status; await fetchVideo(); if (was !== 'reshoot') nextOpenLine(); }
+async function reshoot(l){ await remember(l.id, 're-shoot'); await api('reshoot', l.id, l.status !== 'reshoot'); const was = l.status; await fetchVideo(); if (was !== 'reshoot') nextOpenLine(); }
 async function answer(takeId, same){ await api('answer', takeId, same); toast(same ? 'check' : 'plus', same ? 'Grouped with this line' : 'Made it a line of its own', null, null, 1500); fetchVideo(); }
 function nextOpenLine(){
   const vis = visibleLines().length ? visibleLines() : V.lines.filter(l => l.kind === 'line');
@@ -532,53 +560,86 @@ function moveTake(d){
 }
 
 // ----- clip player -----
-const P = {el:null, fileId:null, take:null, src:''};
-function stopPlayer(){ const v = P.el; if (v){ v.ontimeupdate = v.onplay = v.onpause = v.onloadedmetadata = v.onerror = null; v.pause(); v.removeAttribute('src'); v.load(); } P.el = null; P.fileId = null; P.take = null; P.src = ''; }
-function mountPlayer(t, l){
-  const f = fileOf(t.file_id), box = $('#pbox'); if (!box) return;
-  const waiting = f.proxy_status === 'queued' || f.proxy_status === 'making';
-  const src = S.media + f.id + '?v=' + f.proxy_status;
-  P.take = t;
-  if (P.el && P.fileId === f.id && P.src === src && !waiting){ seekStart(); updTag(l); return; }
-  stopPlayer(); P.take = t;
-  const bars = Array.from({length:56},(_,i)=>`<i style="height:${16+Math.abs(Math.sin(i*1.7)*Math.cos(i*.33))*44}px"></i>`).join('');
-  box.innerHTML = `<div class="player ${f.has_video ? '' : 'audio'}" id="pl">${f.has_video ? `<video id="tp" preload="auto" ${waiting ? '' : `src="${src}"`}></video>` : `<audio id="tp" preload="auto" ${waiting ? '' : `src="${src}"`}></audio><div class="wave-art">${bars}</div>`}
+// One player per video view. It stays put while takes change (only the source and position move),
+// so full screen, speed and play-all survive switching takes and lines.
+const P = {el:null, fileId:null, take:null, src:'', line:null, chain:false};
+function stopPlayer(){ const v = P.el; if (v){ v.pause(); v.removeAttribute('src'); v.load(); } Object.assign(P, {el:null, fileId:null, take:null, src:'', line:null, chain:false}); }
+function buildPlayer(box){
+  const bars = Array.from({length:64},(_,i)=>`<i style="height:${14+Math.abs(Math.sin(i*1.7)*Math.cos(i*.33))*46}px;animation-delay:${(i%16)*60}ms"></i>`).join('');
+  box.innerHTML = `<div class="pwrap" id="pwrap">
+    <div class="player" id="pl"><video id="tp" preload="auto" playsinline></video><div class="wave-art">${bars}</div>
       <div class="tag" id="ptag"></div>
-      ${waiting ? `<div class="overlay">${icon('film')}<b>Preparing a smooth preview</b><span style="opacity:.75">iPhone HEVC and MKV recordings get a light copy so takes play instantly.</span><div class="bar"><span style="width:${(f.proxy_progress || 0) * 100}%"></span></div></div>`
-        : `<button class="big-play" id="bigPlay" title="Play this take">${icon('play')}</button>`}</div>
-    <div class="pctl"><button class="icon-btn" id="pp" title="Play / pause" ${waiting ? 'disabled' : ''}>${icon('play')}</button>
+      <div class="overlay" id="pwait" hidden>${icon('film')}<b>Preparing a smooth preview</b><span style="opacity:.75">iPhone HEVC and MKV recordings get a light copy so takes play instantly.</span><div class="bar"><span id="pwaitBar"></span></div></div>
+      <button class="big-play" id="bigPlay" title="Play this take">${icon('play')}</button>
+      <div class="fs-info" id="fsInfo"></div></div>
+    <div class="pctl"><button class="icon-btn" id="pp" title="Play / pause">${icon('play')}</button>
+      <button class="icon-btn ghost" id="pAll" title="Play every take of this line, one after another">${icon('stack')}</button>
       <div class="scrub" id="scrub"><span id="scrubFill" style="width:0"></span></div><span class="tc" id="ptc"></span>
-      <button class="speed" id="speed" title="Playback speed">${fmtRate(rate)}</button></div>`;
-  updTag(l);
-  const v = $('#tp'); if (waiting || !v) return;
-  P.el = v; P.fileId = f.id; P.src = src;
+      <button class="speed" id="speed" title="Playback speed">${fmtRate(rate)}</button>
+      <button class="icon-btn ghost" id="pFs" title="Full screen">${icon('expand')}</button></div></div>`;
+  const v = $('#tp'); P.el = v; P.fileId = null; P.src = '';
   v.playbackRate = rate; v.preservesPitch = true;
-  $('#speed').onclick = e => openMenu(e.currentTarget, RATES.map(x => ({ic: x === rate ? 'check' : 'gauge', on: x === rate, label: x === 1 ? 'Normal speed' : fmtRate(x), act: () => setRate(x)})));
   v.onloadedmetadata = () => seekStart();
-  v.onplay = v.onpause = () => { $('#pl') && $('#pl').classList.toggle('playing', !v.paused); const pp = $('#pp'); if (pp) pp.innerHTML = icon(v.paused ? 'play' : 'pause'); };
+  v.onplay = v.onpause = () => { $('#pl') && $('#pl').classList.toggle('playing', !v.paused); const pp = $('#pp'); if (pp) pp.innerHTML = icon(v.paused ? 'play' : 'pause'); if (v.paused && !P.chaining) P.chain = false; $('#pAll') && $('#pAll').classList.toggle('on', P.chain); };
   v.ontimeupdate = () => {
     const tk = P.take; if (!tk) return;
     const s = Math.max(0, tk.start - PAD), e = tk.end + PAD_END;
-    if (!v.paused && v.currentTime >= e){ v.pause(); v.currentTime = s; }
+    if (!v.paused && v.currentTime >= e){
+      if (P.chain && chainNext()) return;
+      v.pause(); v.currentTime = s;
+    }
     const p = Math.max(0, Math.min(1, (v.currentTime - s) / (e - s)));
     $('#scrubFill') && ($('#scrubFill').style.width = p * 100 + '%');
     $('#ptc') && ($('#ptc').textContent = `${tc(Math.max(0, v.currentTime - s), true)} / ${tc(e - s, true)}`);
   };
   v.onerror = () => { if (v.getAttribute('src')) toast('alert', 'This recording cannot be played here. Turn on smooth previews in Settings.'); };
-  $('#pp').onclick = togglePlay; $('#bigPlay').onclick = togglePlay; v.onclick = togglePlay;
+  v.onclick = togglePlay; v.ondblclick = toggleFs;
+  $('#pp').onclick = togglePlay; $('#bigPlay').onclick = togglePlay; $('#pFs').onclick = toggleFs;
+  $('#pAll').onclick = () => { P.chain = !P.chain; $('#pAll').classList.toggle('on', P.chain); if (P.chain){ const l = V.lines.find(x => x.id === cur.line); const first = l && l.takes.find(t => !t.rejected); if (first && first.id !== cur.take){ cur.take = first.id; vKey.pane = ''; updateVideo(); } playTake(); } };
+  $('#speed').onclick = e => openMenu(e.currentTarget, RATES.map(x => ({ic: x === rate ? 'check' : 'gauge', on: x === rate, label: x === 1 ? 'Normal speed' : fmtRate(x), act: () => setRate(x)})));
   $('#scrub').onclick = e => { const tk = P.take; if (!tk) return; const r = e.currentTarget.getBoundingClientRect(); const s = Math.max(0, tk.start - PAD), en = tk.end + PAD_END; v.currentTime = s + (e.clientX - r.left) / r.width * (en - s); };
+}
+function chainNext(){
+  const l = V && V.lines.find(x => x.id === cur.line); if (!l) return false;
+  const usable = l.takes.filter(t => !t.rejected), i = usable.findIndex(t => t.id === cur.take);
+  const n = usable[i + 1]; if (!n){ P.chain = false; return false; }
+  P.chaining = true; cur.take = n.id; vKey.pane = ''; updateVideo(); playTake(); P.chaining = false;
+  return true;
+}
+function mountPlayer(t, l){
+  const box = $('#pbox'); if (!box) return;
+  if (!$('#pwrap') || !P.el) buildPlayer(box);
+  const f = fileOf(t.file_id), v = P.el;
+  const waiting = f.proxy_status === 'queued' || f.proxy_status === 'making';
+  const src = S.media + f.id + '?v=' + f.proxy_status;
+  P.take = t; P.line = l;
+  $('#pl').classList.toggle('audio', !f.has_video);
+  $('#pwait').hidden = !waiting; $('#pwaitBar').style.width = (f.proxy_progress || 0) * 100 + '%';
+  $('#bigPlay').hidden = waiting; $('#pp').disabled = waiting;
+  if (waiting){ if (P.src){ v.pause(); v.removeAttribute('src'); v.load(); P.src = ''; P.fileId = null; } }
+  else if (P.src !== src){ P.src = src; P.fileId = f.id; v.src = src; v.playbackRate = rate; }
+  else seekStart();
+  updTag(l);
 }
 function setRate(x){ rate = x; store.set('tr.rate', x); if (P.el){ P.el.playbackRate = x; } const b = $('#speed'); if (b) b.textContent = fmtRate(x); toast('gauge', x === 1 ? 'Normal speed' : `Playing at ${fmtRate(x)}`, null, null, 1200); }
 function updTag(l){
   const tg = $('#ptag'); const t = P.take; if (!tg || !t) return;
-  const i = l.takes.findIndex(x => x.id === t.id);
+  const i = l.takes.findIndex(x => x.id === t.id), f = fileOf(t.file_id);
   tg.innerHTML = `<span>Take ${i + 1} of ${l.takes.length}</span><span>${tc(t.start, true)}</span>`;
   $('#ptc') && ($('#ptc').textContent = `0:00.0 / ${tc(t.end - t.start + PAD + PAD_END, true)}`);
+  const kept = l.keep_take_id === t.id, lines = V.lines.filter(x => x.kind === 'line'), no = lines.findIndex(x => x.id === l.id) + 1;
+  $('#fsInfo').innerHTML = `<div class="fs-line" dir="${dirOf(l.text)}"><span class="fs-k">${no ? `Line ${no} of ${lines.length}` : 'Off-script'} · Take ${i + 1} of ${l.takes.length} · ${esc(f.name || '')}</span><b>${esc(t.text)}</b></div>
+    <div class="fs-acts">${kept ? `<span class="label-kept">${icon('check')}Kept</span>` : t.rejected ? `<span class="hint">Rejected</span>`
+      : `<button class="btn small ok" data-keep="${t.id}">${icon('check')}Keep</button><button class="btn small" data-reject="${t.id}">${icon('x')}Reject</button>`}</div>`;
 }
-function seekStart(){ const v = P.el, t = P.take; if (!v || !t || v.readyState < 1) return; v.pause(); v.currentTime = Math.max(0, t.start - PAD); }
-function playTake(){ const v = P.el, t = P.take; if (!v || !t) return; const go = () => { v.currentTime = Math.max(0, t.start - PAD); v.play().catch(() => {}); }; v.readyState >= 1 ? go() : (v.onloadedmetadata = go); }
+function toggleFs(){ const w = $('#pwrap'); if (!w) return; document.fullscreenElement ? document.exitFullscreen() : w.requestFullscreen().catch(() => {}); }
+document.addEventListener('fullscreenchange', () => { const b = $('#pFs'); if (b){ b.innerHTML = icon(document.fullscreenElement ? 'shrink' : 'expand'); b.title = document.fullscreenElement ? 'Exit full screen' : 'Full screen'; } });
+// Keep / Reject from the full-screen bar (the bar lives inside the player, outside #main's take list)
+document.addEventListener('click', e => { const b = e.target.closest('#fsInfo [data-keep], #fsInfo [data-reject]'); if (!b) return; e.stopPropagation(); b.dataset.keep ? keepTake(+b.dataset.keep) : rejectTake(+b.dataset.reject, true); }, true);
+function seekStart(){ const v = P.el, t = P.take; if (!v || !t || v.readyState < 1) return; if (!P.chaining) v.pause(); v.currentTime = Math.max(0, t.start - PAD); }
+function playTake(){ const v = P.el, t = P.take; if (!v || !t || !P.src) return; const go = () => { v.currentTime = Math.max(0, t.start - PAD); v.play().catch(() => {}); }; v.readyState >= 1 ? go() : (v.onloadedmetadata = () => { go(); v.onloadedmetadata = () => seekStart(); }); }
 function togglePlay(){
-  const v = P.el, t = P.take; if (!v || !t) return;
+  const v = P.el, t = P.take; if (!v || !t || !P.src) return;
   if (!v.paused) return v.pause();
   if (v.currentTime < t.start - PAD - 0.05 || v.currentTime >= t.end + PAD_END - 0.05) v.currentTime = Math.max(0, t.start - PAD);
   v.play().catch(() => {});
@@ -713,7 +774,7 @@ async function openSettings(tab='look'){
   openModal(`<div class="m-head"><span class="badge accent">${icon('gear')}</span><h2>Settings</h2><button class="icon-btn ghost" data-close title="Close">${icon('x')}</button></div>
     <div class="settings"><nav class="tabs">
       <button class="tab" data-tab="look">${icon('palette')}Appearance</button>
-      <button class="tab" data-tab="speech">${icon('mic')}Transcription</button>
+      <button class="tab" data-tab="speech">${icon('mic')}Review &amp; speech</button>
       <button class="tab" data-tab="app">${icon('spark')}App &amp; updates</button>
       <button class="tab" data-tab="log">${icon('list')}Log</button></nav><div class="pane" id="pane2"></div></div>`, true);
   document.querySelectorAll('.tab').forEach(b => b.onclick = () => showTab(b.dataset.tab));
@@ -737,6 +798,8 @@ async function showTab(t){
     <div class="field"><label class="l">Run on</label><div class="hint-t">Auto uses your NVIDIA GPU and falls back to the processor if the GPU is not ready.</div>
       ${segCtl('device', [['auto','Auto'],['cuda','GPU'],['cpu','Processor']])}</div>
     <div class="field"><label class="toggle"><input type="checkbox" id="prev" ${settings.make_previews ? 'checked' : ''}><span><b>Make smooth previews</b><div class="hint-t" style="margin:2px 0 0">Light H.264 copies for iPhone HEVC and MKV recordings, so takes play instantly.</div></span></label></div>
+    <div class="field"><label class="toggle"><input type="checkbox" id="fixsp" ${settings.fix_spelling !== false ? 'checked' : ''}><span><b>Fix mis-heard words from the other takes</b><div class="hint-t" style="margin:2px 0 0">When most takes of a line agree on a word and one take heard something that sounds alike, that word is corrected. Words are never added, removed or reordered.</div></span></label></div>
+    <div class="field"><label class="toggle"><input type="checkbox" id="autoplay" ${autoplay ? 'checked' : ''}><span><b>Play takes automatically</b><div class="hint-t" style="margin:2px 0 0">Moving to a line plays its first take right away.</div></span></label></div>
     <div class="field"><button class="btn" id="redo">${icon('retry')}Transcribe every recording again</button></div>`;
   if (t === 'app'){
     const info = D ? await D.info() : {version:'dev', packaged:false};
@@ -764,6 +827,8 @@ async function showTab(t){
   }
   p.querySelectorAll('[data-key]:not(#logWhich)').forEach(g => g.querySelectorAll('button').forEach(b => b.onclick = () => save({[g.dataset.key]: b.dataset.v}, t)));
   if ($('#prev')) $('#prev').onchange = e => save({make_previews: e.target.checked}, t);
+  if ($('#fixsp')) $('#fixsp').onchange = e => save({fix_spelling: e.target.checked}, t);
+  if ($('#autoplay')) $('#autoplay').onchange = e => { autoplay = e.target.checked; store.set('tr.autoplay', autoplay); };
   if ($('#redo')) $('#redo').onclick = () => { closeModal(); setTimeout(() => confirmBox('Transcribe every recording again?', 'Every transcript is rebuilt with the current settings. Your decisions on lines that still match are kept. This can take a while.', 'Transcribe all', () => api('requeue_all')), 220); };
 }
 async function save(ch, tab){ settings = await api('save_settings', ch); applyLook(settings); showTab(tab); }
@@ -804,18 +869,32 @@ function applyLayout(){
   document.body.classList.toggle('no-copy', !layout.copy);
   $('#tSide').classList.toggle('on', !layout.side); $('#tSide').title = layout.side ? 'Hide the sidebar' : 'Show the sidebar';
   const c = $('#tCopy'); if (c){ c.classList.toggle('on', !layout.copy); c.title = layout.copy ? 'Hide the copy column' : 'Show the copy column'; }
-  $('#tFull').innerHTML = icon(document.fullscreenElement ? 'shrink' : 'expand'); $('#tFull').title = document.fullscreenElement ? 'Exit full screen' : 'Full screen';
+}
+// Panel sizes, dragged like editing-app panels. Double-click an edge to reset it.
+let sizes = store.get('tr.sizes', {side:272, copy:440});
+function applySizes(){ const d = document.documentElement.style; d.setProperty('--side', sizes.side + 'px'); d.setProperty('--copyw', sizes.copy + 'px'); }
+function dragEdge(el, k, measure, min, maxFn, def){
+  el.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    e.preventDefault(); el.setPointerCapture(e.pointerId); el.classList.add('drag'); document.body.classList.add('resizing');
+    const move = ev => { sizes[k] = Math.round(Math.max(min, Math.min(maxFn(), measure(ev)))); applySizes(); };
+    const up = () => { el.classList.remove('drag'); document.body.classList.remove('resizing'); el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); store.set('tr.sizes', sizes); };
+    el.addEventListener('pointermove', move); el.addEventListener('pointerup', up);
+  });
+  el.addEventListener('dblclick', () => { sizes[k] = def; applySizes(); store.set('tr.sizes', sizes); });
+}
+dragEdge($('#rzSide'), 'side', e => e.clientX, 210, () => Math.min(480, innerWidth * .4), 272);
+function wireCopyEdge(){
+  const el = $('#rzCopy'); if (!el || el._wired) return; el._wired = true;
+  dragEdge(el, 'copy', e => e.clientX - $('.review').getBoundingClientRect().left, 260, () => $('.review').getBoundingClientRect().width - 380, 440);
 }
 function toggleLayout(k){ layout = {...layout, [k]: !layout[k]}; store.set('tr.layout', layout); applyLayout(); }
-function toggleFull(){ document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}); }
-document.addEventListener('fullscreenchange', applyLayout);
 $('#tSide').onclick = () => toggleLayout('side');
-$('#tFull').onclick = toggleFull;
 document.addEventListener('click', e => { if (e.target.closest('#tCopy')) toggleLayout('copy'); });
 
 // ---------- keyboard ----------
 addEventListener('keydown', e => {
-  if (e.key === 'F11'){ e.preventDefault(); return toggleFull(); }
+  if (e.key === 'F11'){ e.preventDefault(); return toggleFs(); }
   if (e.ctrlKey && (e.key === 'b' || e.key === 'B')){ e.preventDefault(); return toggleLayout('side'); }
   if (e.ctrlKey && e.key === '\\'){ e.preventDefault(); return toggleLayout('copy'); }
   if (e.key === 'Escape'){ closeMenu(); if (modalOpen) return closeModal(); }
@@ -824,6 +903,7 @@ addEventListener('keydown', e => {
   if (e.ctrlKey && k === 'n'){ e.preventDefault(); return newVideo(); }
   if (e.ctrlKey && k === 'o'){ e.preventDefault(); return pickFiles(cur.vid); }
   if (e.ctrlKey && e.key === ','){ e.preventDefault(); return openSettings(); }
+  if (e.ctrlKey && k === 'z'){ e.preventDefault(); return undo(); }
   if (e.ctrlKey || e.altKey || !V || !$('#pane')) return;
   const l = V.lines.find(x => x.id === cur.line), t = l && l.takes.find(x => x.id === cur.take);
   if (e.code === 'Space'){ e.preventDefault(); document.activeElement?.blur?.(); togglePlay(); }
@@ -842,7 +922,7 @@ addEventListener('keydown', e => {
 });
 
 // ---------- start ----------
-hydrateIcons(); applyLayout();
+hydrateIcons(); applySizes(); applyLayout();
 if (D){
   D.engine().then(setEngine); D.on('engine', setEngine);
   D.update().then(u => { U = u; renderUpd(); });

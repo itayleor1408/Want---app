@@ -169,9 +169,9 @@ class FakeEngine:
          "המוצר הזה ישנה לכם את הבוקר.",
          "נסו אותו היום, הקישור בביו."]
     PLANS = [
-        [L[0], "שלום, אני מציג", L[0], L[1], "אממ, המוצר הזה ישנה לכם את הבוקר.", "עוד פעם.", L[2], L[3]],
+        [L[0], "שלום, אני מציג", L[0], "אז", L[1], "אממ, המוצר הזה ישנה לכם את הבוקר.", "עוד פעם.", L[2], L[3]],
         [L[1], "ועכשיו הוא מגיע גם בצבע שחור.", L[3], "נסו אותו היום. הקישור נמצא בביו."],
-        ["שלום, אני רוצה להראות לכם משהו חדש שלנו.", L[2], "Try it today, link in bio."],
+        ["שלום, אני רוצה להראות לכם משהו חדש שלנו.", "המוצר הזה ישנע לכם את הבוקר.", "Try it today, link in bio."],
     ]
     def __init__(self, cb, notify):
         self.cb = cb; self.prep = new_prep(); self.lock = threading.Lock()
@@ -210,6 +210,7 @@ class Workers:
         self.wake_t, self.wake_p = threading.Event(), threading.Event()
         self.cancel_ids = set()
         self.events = []
+        self.speed = None     # seconds of audio transcribed per second, measured on this computer
         # Files transcribed before videos existed (or interrupted mid-merge) get merged now.
         for f in db.q("SELECT id FROM files WHERE status='done' AND video_id IS NOT NULL AND id NOT IN (SELECT DISTINCT file_id FROM takes) ORDER BY added_at, id"):
             self.build_copy(f["id"]); self.events.clear()
@@ -248,8 +249,15 @@ class Workers:
                     self.db.add_segment(fid, i, a, b, text, words)
                 def on_stage(name):
                     self.engine_status = f"{name} · {f['name']}"
-                lang = self.engine.run(f["path"], s["language"], on_seg, lambda p: self.db.update(fid, progress=p),
-                                       f["duration"], on_stage)
+                t_run = [None]
+                def on_progress(p):
+                    self.db.update(fid, progress=p)
+                    if t_run[0] is None: t_run[0] = time.time(); return
+                    el = time.time() - t_run[0]
+                    if el > 3 and p > 0.02:
+                        sp = p * (f["duration"] or 0) / el
+                        self.speed = sp if self.speed is None else 0.7 * self.speed + 0.3 * sp
+                lang = self.engine.run(f["path"], s["language"], on_seg, on_progress, f["duration"], on_stage)
                 self.db.update(fid, status="done", progress=1, language=lang, finished_at=time.time())
                 self.build_copy(fid)
                 log.info("transcribed %s in %.1fs (%s)", f["name"], time.time() - t0, self.engine.device)
