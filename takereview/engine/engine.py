@@ -49,6 +49,21 @@ def selftest():
     print(json.dumps({"selftest": "ok", **out}), flush=True)
 
 
+def wait_for_exit(pid):
+    """Block until process `pid` has ended."""
+    if sys.platform == "win32":
+        import ctypes
+        k = ctypes.windll.kernel32
+        h = k.OpenProcess(0x00100000, False, pid)        # SYNCHRONIZE
+        if not h: return
+        k.WaitForSingleObject(h, 0xFFFFFFFF)
+        k.CloseHandle(h)
+    else:
+        import time
+        while os.getppid() == pid:
+            time.sleep(1)
+
+
 def main():
     if "--selftest" in sys.argv:
         selftest(); return
@@ -83,12 +98,15 @@ def main():
         return
 
     print(json.dumps({"ready": True, "port": port, "token": server.TOKEN, "version": VERSION}), flush=True)
-    # The desktop shell holds our stdin open. When it closes (app quit or crash), we leave too.
-    try:
-        while sys.stdin.read(1024):
+    parent = int(os.environ.get("TAKEREVIEW_PARENT_PID") or 0)
+    if parent:
+        wait_for_exit(parent)          # the desktop app: leave when it is gone (quit, crash, update)
+    else:
+        try:                           # tests and tools: leave when our stdin closes
+            while sys.stdin.read(1024):
+                pass
+        except Exception:
             pass
-    except Exception:
-        pass
     log.info("shell went away, engine exiting")
     media.kill_children()
     os._exit(0)

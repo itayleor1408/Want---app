@@ -12,6 +12,8 @@ MEDIA_EXT = VIDEO_EXT | AUDIO_EXT
 PLAYABLE_V = {"h264", "vp8", "vp9", "av1"}
 PLAYABLE_CONTAINER = {".mp4", ".mov", ".m4v", ".webm"}
 NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
+# Every child gets stdin=DEVNULL: the engine's own stdin is a pipe the shell holds open, and on Windows
+# a child inheriting a pipe that another thread is reading freezes the whole engine.
 
 def ffmpeg_bin():
     p = shutil.which("ffmpeg")
@@ -75,7 +77,7 @@ def decode_audio16k(path):
     if not ff: raise RuntimeError("ffmpeg was not found. Run setup.bat again.")
     cmd = [ff, "-nostdin", "-hide_banner", "-loglevel", "error", "-i", path, "-map", "0:a:0", "-vn",
            "-ac", "1", "-ar", "16000", "-f", "f32le", "-"]
-    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=NO_WINDOW)
+    p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=NO_WINDOW)
     _current.add(p)
     try:
         out, err = p.communicate()
@@ -104,7 +106,7 @@ def thumbnail(fid, src, duration):
         if out.exists(): return str(out)
         at = f"{min(1.0, (duration or 0) / 3):.2f}"
         tmp = out.with_suffix(".part.jpg")
-        r = subprocess.run([ff, "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-ss", at, "-i", src, "-frames:v", "1",
+        r = subprocess.run(stdin=subprocess.DEVNULL, args=[ff, "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-ss", at, "-i", src, "-frames:v", "1",
                             "-vf", "scale=480:-2", "-q:v", "4", str(tmp)], capture_output=True, creationflags=NO_WINDOW, timeout=30)
         if r.returncode == 0 and tmp.exists():
             os.replace(tmp, out); return str(out)
@@ -125,7 +127,7 @@ def make_proxy(fid, src, has_video, duration, on_progress):
         else:
             cmd += ["-map", "0:a:0", "-vn"]
         cmd += ["-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", "-progress", "pipe:1", "-nostats", str(tmp)]
-        p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
+        p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
                              errors="replace", creationflags=NO_WINDOW)
         _current.add(p)
         errbuf = []

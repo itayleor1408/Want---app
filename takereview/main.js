@@ -49,8 +49,8 @@ function startEngine() {
   let proc;
   try {
     proc = spawn(cmd, args, {
-      windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
-      env: { ...process.env, TAKEREVIEW_HOME: UD(), PYTHONIOENCODING: 'utf-8', PYTHONUNBUFFERED: '1' }
+      windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
+      env: { ...process.env, TAKEREVIEW_HOME: UD(), TAKEREVIEW_PARENT_PID: String(process.pid), PYTHONIOENCODING: 'utf-8', PYTHONUNBUFFERED: '1' }
     });
   } catch (e) { return engineFailed(String(e.message || e)); }
   engine.proc = proc; engine.tail = [];
@@ -75,7 +75,6 @@ function engineFailed(msg) { setEngine('failed', { error: msg }); }
 function stopEngine() {
   const p = engine.proc; engine.proc = null;
   if (!p) return;
-  try { p.stdin.end(); } catch { }
   // Kill the whole tree so no ffmpeg is left running, and the installer can replace the files on update.
   if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(p.pid), '/T', '/F'], { windowsHide: true });
   else { try { p.kill('SIGTERM'); } catch { } }

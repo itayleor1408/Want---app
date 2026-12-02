@@ -31,12 +31,14 @@ def main():
     made = make_media(media)
     cmd = [exe] if exe else [sys.executable, os.path.join(ROOT, "engine", "engine.py")]
     env = {**os.environ, "TAKEREVIEW_FAKE": "1", "TAKEREVIEW_HOME": home, "PYTHONIOENCODING": "utf-8"}
-    p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env)
+    errlog = open(os.path.join(home, "engine-stderr.txt"), "w+b")
+    p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=errlog, env=env)
     ready = json.loads(p.stdout.readline())
     base = f"http://127.0.0.1:{ready['port']}"; tok = ready["token"]
     def api(name, *args):
         req = urllib.request.Request(f"{base}/api/{tok}/{name}", data=json.dumps(list(args)).encode(), method="POST")
         with urllib.request.urlopen(req, timeout=30) as r: return json.load(r)
+    ok = False
     try:
         api("add_paths", [media])
         t0 = time.time(); alerts = []
@@ -69,8 +71,11 @@ def main():
             urllib.request.urlopen(urllib.request.Request(f"{base}/api/wrong/state", data=b"[]", method="POST")); raise AssertionError("no auth")
         except urllib.error.HTTPError as e: assert e.code == 404
         assert api("retry_failed") is True
+        ok = True
         print(f"ENGINE PASS: {len(fs)} files ({', '.join(made)}), previews for HEVC: {len(hevc)}, pop-ups: {len(alerts)}")
     finally:
+        if not ok:
+            errlog.seek(0); print("---- engine log ----\n" + errlog.read().decode("utf-8", "replace")[-4000:])
         p.stdin.close()
         try: p.wait(10)
         except subprocess.TimeoutExpired: p.kill(); raise SystemExit("engine did not exit when its stdin closed")
