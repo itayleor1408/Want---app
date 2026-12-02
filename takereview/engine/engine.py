@@ -67,6 +67,10 @@ def wait_for_exit(pid):
 def main():
     if "--selftest" in sys.argv:
         selftest(); return
+    if os.environ.get("TAKEREVIEW_HANG_DUMP"):
+        # Diagnostics: print every thread's stack if the process stops answering (works even with the GIL held).
+        import faulthandler
+        faulthandler.dump_traceback_later(int(os.environ["TAKEREVIEW_HANG_DUMP"]), repeat=True, file=sys.stderr)
     from core.log import setup, log
     from core.db import DB
     from core import server, media

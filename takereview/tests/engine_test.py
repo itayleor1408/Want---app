@@ -30,7 +30,7 @@ def main():
     home = tempfile.mkdtemp(prefix="tr-home-"); media = tempfile.mkdtemp(prefix="tr-media-")
     made = make_media(media)
     cmd = [exe] if exe else [sys.executable, os.path.join(ROOT, "engine", "engine.py")]
-    env = {**os.environ, "TAKEREVIEW_FAKE": "1", "TAKEREVIEW_HOME": home, "PYTHONIOENCODING": "utf-8"}
+    env = {**os.environ, "TAKEREVIEW_FAKE": "1", "TAKEREVIEW_HOME": home, "PYTHONIOENCODING": "utf-8", "TAKEREVIEW_HANG_DUMP": "25"}
     errlog = open(os.path.join(home, "engine-stderr.txt"), "w+b")
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=errlog, env=env)
     ready = json.loads(p.stdout.readline())
@@ -75,7 +75,7 @@ def main():
         print(f"ENGINE PASS: {len(fs)} files ({', '.join(made)}), previews for HEVC: {len(hevc)}, pop-ups: {len(alerts)}")
     finally:
         if not ok:
-            errlog.seek(0); print("---- engine log ----\n" + errlog.read().decode("utf-8", "replace")[-4000:])
+            errlog.seek(0); print("---- engine log ----\n" + errlog.read().decode("utf-8", "replace")[-12000:])
         p.stdin.close()
         try: p.wait(10)
         except subprocess.TimeoutExpired: p.kill(); raise SystemExit("engine did not exit when its stdin closed")
