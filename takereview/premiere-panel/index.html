@@ -1,0 +1,28 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <img src="icons/plugin.png" class="logo" alt="">
+    <div class="ttl"><b>TakeReview</b><span id="conn" class="conn">Looking for TakeReview…</span></div>
+  </header>
+
+  <section class="card">
+    <h3>1. Send clips to review</h3>
+    <p class="mute">Select clips or a bin in the Project panel, then send them. TakeReview opens a new video with them.</p>
+    <button id="send" class="primary">Send selected clips</button>
+  </section>
+
+  <section class="card">
+    <h3>2. Bring the review back</h3>
+    <p class="mute">Creates a sequence with the takes you kept, in copy order, inside a “TakeReview” bin. Rejected recordings move to a “Rejected” bin. Nothing is deleted.</p>
+    <div id="videos" class="list"></div>
+  </section>
+
+  <div id="log" class="log"></div>
+  <script src="panel.js"></script>
+</body>
+</html>

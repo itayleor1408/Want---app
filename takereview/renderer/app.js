@@ -67,6 +67,9 @@ async function poll(){
     const st = await api('state'); const first = !S.media; S = st;
     if (first){ loadSettings(); if (cur.vid && !S.videos.some(v => v.id === cur.vid)) cur.vid = null; renderMain(); }
     for (const a of st.alerts) showAlert(a);
+    $('#prChip').hidden = !(st.premiere && st.premiere.connected);
+    if (st.focus){ await poke(); openVideo(st.focus); D && D.focus(); toast('send', 'Clips arrived from Premiere Pro', null, null, 2500); }
+    for (const x of st.sent || []) x.ok ? toast('check', `In Premiere: “TakeReview – ${x.title}” is ready${x.message ? ' · ' + x.message : ''}`, null, null, 6000) : null;
     if (st.events.length) eventsToast(st.events);
     renderTop(); renderTree();
     if (cur.vid && !S.videos.some(v => v.id === cur.vid)){ openVideo(null); }
@@ -347,6 +350,7 @@ function renderHead(){
       <button class="icon-btn ghost tgl" id="tCopy">${icon('panelCopy')}</button>
       <div class="vh-title">${renaming && renaming.kind === 'title' ? `<input id="titleInput" value="${esc(v.title)}" dir="auto">` : `<h1 id="vTitle" dir="auto" title="Rename">${esc(v.title)}</h1>`}</div>
       <button class="btn" id="hFiles" title="Recordings in this video">${icon('film')}${plural(V.files.length, 'recording')}</button>
+      <button class="btn" id="hPr" title="Make a sequence in Premiere Pro with the kept takes">${icon('send')}Send to Premiere</button>
       <button class="btn primary" id="hAdd" title="Add more takes">${icon('plus')}Add takes</button>
       <button class="icon-btn ghost" id="hMore" title="More">${icon('more')}</button></div>
     <div class="stats">${c.all ? chip('all', '', 'list', 'All', c.all) + chip('open', '', 'ring', 'To review', c.open) + chip('kept', 'ok', 'check', 'Kept', c.kept)
@@ -363,6 +367,7 @@ function renderHead(){
     ti.onblur = () => done(true);
   }
   $('#hAdd').onclick = () => pickFiles(V.video.id);
+  $('#hPr').onclick = () => sendToPremiere(V.video.id);
   $('#hFiles').onclick = openFiles; if ($('#hFiles2')) $('#hFiles2').onclick = openFiles;
   if ($('#hRetry')) $('#hRetry').onclick = () => api('retry_failed');
   $('#hMore').onclick = e => openMenu(e.currentTarget, [
@@ -645,6 +650,36 @@ function togglePlay(){
   v.play().catch(() => {});
 }
 
+// ---------- Premiere Pro ----------
+async function sendToPremiere(vid){
+  let plan; try{ plan = await api('premiere_plan', vid); }catch(e){ return showAlert({kind:'error', title:'Could not prepare the sequence', body:String(e.message || e)}); }
+  if (!plan.kept) return showAlert({kind:'info', title:'Nothing kept yet', body:'Keep at least one take (press Keep on a take, or A), then send the video to Premiere.'});
+  const go = async () => {
+    if (!(S.premiere && S.premiere.connected)) return connectPremiere(vid);
+    try{ await api('send_to_premiere', vid); toast('send', 'Sending to Premiere Pro…', null, null, 3000); }
+    catch(e){ showAlert({kind:'error', title:'Could not send to Premiere', body:String(e.message || e)}); }
+  };
+  if (plan.open) confirmBox(`${plural(plan.open, 'line')} not reviewed yet`, `Premiere gets a sequence with the ${plural(plan.kept, 'kept take')}${plan.reshoot ? ` and ${plural(plan.reshoot, 're-shoot marker')}` : ''}. Lines you haven't decided on are left out. You can send again later.`, 'Send anyway', go);
+  else go();
+}
+function connectPremiere(vid){
+  openModal(`<div class="m-head"><span class="badge accent">${icon('plug')}</span><h2>Connect Premiere Pro</h2><button class="icon-btn ghost" data-close title="Close">${icon('x')}</button></div>
+    <div class="m-body" style="white-space:normal">
+      <ol class="steps-ol">
+        <li><b>Install the TakeReview panel</b> (one time). Creative Cloud opens and asks to install it; click Install.<br><button class="btn small primary" id="cInstall" style="margin-top:8px">${icon('download')}Install the panel</button></li>
+        <li><b>Open it in Premiere:</b> Window → UXP Plugins → TakeReview. Keep it open, docked anywhere.</li>
+        <li>The <b>Premiere</b> badge lights up at the top of TakeReview. Send again and the sequence appears in a “TakeReview” bin.</li>
+      </ol>
+      <p class="mute" style="margin-top:14px">No panel? Save a sequence file instead and import it in Premiere with File → Import.</p></div>
+    <div class="m-foot"><button class="btn" id="cSave">${icon('download')}Save sequence file</button><button class="btn primary" data-close>Done</button></div>`);
+  $('#cInstall').onclick = async () => { const r = D ? await D.installPremierePanel() : 'Only in the desktop app.'; if (r) toast('alert', r, null, null, 5000); else toast('check', 'Creative Cloud is installing the panel', null, null, 4000); };
+  $('#cSave').onclick = async () => {
+    try{ const ex = await api('export_premiere', vid); closeModal();
+      toast('check', `Saved “${ex.sequence}”. In Premiere: File → Import.`, 'Show file', () => D ? D.show(ex.path) : noDesk(), 8000);
+    }catch(e){ showAlert({kind:'error', title:'Could not save the sequence', body:String(e.message || e)}); }
+  };
+}
+
 // ---------- recordings (files) ----------
 function fileChip(f){
   switch (f.status){
@@ -775,6 +810,7 @@ async function openSettings(tab='look'){
     <div class="settings"><nav class="tabs">
       <button class="tab" data-tab="look">${icon('palette')}Appearance</button>
       <button class="tab" data-tab="speech">${icon('mic')}Review &amp; speech</button>
+      <button class="tab" data-tab="premiere">${icon('plug')}Premiere Pro</button>
       <button class="tab" data-tab="app">${icon('spark')}App &amp; updates</button>
       <button class="tab" data-tab="log">${icon('list')}Log</button></nav><div class="pane" id="pane2"></div></div>`, true);
   document.querySelectorAll('.tab').forEach(b => b.onclick = () => showTab(b.dataset.tab));
@@ -801,6 +837,16 @@ async function showTab(t){
     <div class="field"><label class="toggle"><input type="checkbox" id="fixsp" ${settings.fix_spelling !== false ? 'checked' : ''}><span><b>Fix mis-heard words from the other takes</b><div class="hint-t" style="margin:2px 0 0">When most takes of a line agree on a word and one take heard something that sounds alike, that word is corrected. Words are never added, removed or reordered.</div></span></label></div>
     <div class="field"><label class="toggle"><input type="checkbox" id="autoplay" ${autoplay ? 'checked' : ''}><span><b>Play takes automatically</b><div class="hint-t" style="margin:2px 0 0">Moving to a line plays its first take right away.</div></span></label></div>
     <div class="field"><button class="btn" id="redo">${icon('retry')}Transcribe every recording again</button></div>`;
+  if (t === 'premiere'){
+    const on = S.premiere && S.premiere.connected;
+    p.innerHTML = `<div class="field"><label class="l">TakeReview panel in Premiere Pro</label>
+        <div class="upd-line ${on ? 'ok' : ''}">${icon(on ? 'check' : 'plug')}<span>${on ? 'Connected. The panel in Premiere is open.' : 'Not connected. Install the panel, then open it in Premiere: Window → UXP Plugins → TakeReview.'}</span></div>
+        <div class="row"><button class="btn primary" id="pInstall">${icon('download')}Install the panel</button></div></div>
+      <div class="field"><label class="l">How it works</label><div class="hint-t" style="line-height:1.6">
+        <b>From Premiere:</b> select clips or a bin, press <b>Send selected clips</b>. A new video opens here with them.<br>
+        <b>Back to Premiere:</b> press <b>Send to Premiere</b> on a video. Premiere gets a sequence “TakeReview – name” in a TakeReview bin: the kept takes in copy order with a marker per line, re-shoot markers with your notes, and recordings you rejected moved to TakeReview › Rejected. Nothing is deleted.</div></div>`;
+    $('#pInstall').onclick = async () => { const r = D ? await D.installPremierePanel() : 'Only in the desktop app.'; toast(r ? 'alert' : 'check', r || 'Creative Cloud is installing the panel', null, null, 4000); };
+  }
   if (t === 'app'){
     const info = D ? await D.info() : {version:'dev', packaged:false};
     p.innerHTML = `<div class="about"><svg class="logo"><use href="#logo"/></svg>

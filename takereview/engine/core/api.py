@@ -2,7 +2,7 @@
 import json, os, threading, time
 from pathlib import Path
 from .log import log, tail
-from . import media, settings, copy
+from . import media, settings, copy, premiere
 from .paths import log_file, data_dir
 from .transcriber import Workers, pick_model, MODELS
 
@@ -14,6 +14,7 @@ class Api:
         self._alerts = []; self._said = set(); self._alock = threading.Lock(); self._importing = 0
         self._media = f"http://127.0.0.1:{port}/media/{token}/"
         self._workers = Workers(db, self._notify)
+        self._premiere_seen = 0; self._pending = {}; self._focus = None; self._sent = []
 
     def _notify(self, kind, title, body):
         """Pop-ups for the window. Repeats of the same problem are merged into one."""
@@ -58,7 +59,11 @@ class Api:
             v["eta"] = None if (v["id"] not in finish or not speed or warm) else round(finish[v["id"]] / speed)
         with self._alock: alerts, self._alerts = self._alerts, []
         events, self._workers.events[:] = list(self._workers.events), []
-        return {"videos": videos, "groups": groups, "rev": db.rev, "speed": self._workers.speed, "engine": self._workers.engine_status,
+        focus, self._focus = self._focus, None
+        sent, self._sent = self._sent, []
+        return {"videos": videos, "groups": groups, "rev": db.rev, "speed": self._workers.speed,
+                "premiere": {"connected": time.time() - self._premiere_seen < 6, "pending": list(self._pending)},
+                "focus": focus, "sent": sent, "engine": self._workers.engine_status,
                 "importing": self._importing, "alerts": alerts, "events": events,
                 "media": self._media, "thumbs": self._media.replace("/media/", "/thumb/"),
                 "prep": self._workers.engine.prep, "version": self._version}
@@ -239,6 +244,48 @@ class Api:
                              GROUP BY l.id HAVING COUNT(t.id)=1 AND SUM(t.ask)=0""", (int(video_id),))
         for r in rows: self.keep(r["id"], r["tid"])
         return len(rows)
+
+    # ------------------------------------------------------------------ Premiere Pro
+    def send_to_premiere(self, vid):
+        """Queues a video for the Premiere panel; it imports the sequence within a couple of seconds."""
+        vid = int(vid)
+        premiere.export_xml(self._db, vid)          # fails early (e.g. nothing kept) with a clear message
+        self._pending[vid] = time.time()
+        return {"connected": time.time() - self._premiere_seen < 6}
+
+    def export_premiere(self, vid):
+        """Without the panel: writes the sequence file for File > Import in Premiere."""
+        return premiere.export_xml(self._db, int(vid))
+
+    def premiere_plan(self, vid):
+        p = premiere.build(self._db, int(vid))
+        return {"kept": len(p["kept"]), "reshoot": len(p["reshoot"]), "open": len(p["open"]), "rejected": len(p["rejected"])}
+
+    def _bridge_state(self):
+        rows = self._db.q("""SELECT v.id, v.title,
+            (SELECT COUNT(*) FROM lines l WHERE l.video_id=v.id AND l.kind='line') lines,
+            (SELECT COUNT(*) FROM lines l WHERE l.video_id=v.id AND l.kind='line' AND l.status='approved') kept,
+            (SELECT COUNT(*) FROM lines l WHERE l.video_id=v.id AND l.kind='line' AND l.status!='open') decided,
+            (SELECT COUNT(*) FROM files f WHERE f.video_id=v.id AND f.status IN ('queued','loading','transcribing')) working
+            FROM videos v ORDER BY v.updated_at DESC LIMIT 30""")
+        return {"app": "TakeReview", "version": self._version, "videos": rows,
+                "pending": [{"id": k, "title": next((r["title"] for r in rows if r["id"] == k), "")} for k in self._pending]}
+
+    def _bridge_send(self, name, paths):
+        vid = self.create_video((name or "").strip() or None)
+        self.add_paths(vid, paths)
+        self._focus = vid
+        return {"video_id": vid}
+
+    def _bridge_export(self, vid):
+        return premiere.export_xml(self._db, vid)
+
+    def _bridge_done(self, vid, ok, message):
+        self._pending.pop(vid, None)
+        v = self._db.q("SELECT title FROM videos WHERE id=?", (vid,))
+        self._sent.append({"video_id": vid, "ok": ok, "message": message or "", "title": v[0]["title"] if v else ""})
+        if not ok: self._notify("error", "Premiere could not import the sequence", message or "See the TakeReview panel in Premiere.")
+        return {"ok": True}
 
     # ------------------------------------------------------------------ settings & log
     def get_settings(self):

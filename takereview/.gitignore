@@ -3,3 +3,4 @@ dist/
 engine-dist/
 __pycache__/
 tests/out/
+dist-panel/

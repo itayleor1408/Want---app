@@ -24,6 +24,7 @@ async function wait(expr, label, secs = 60) { for (let i = 0; i < secs * 5; i++)
     ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pending.has(m.id)) { const p = pending.get(m.id); pending.delete(m.id); m.error ? p.reject(new Error(m.error.message)) : p.resolve(m.result); } };
     await wait('window.desktop && E.state === "ready" && !!S.media', 'bundled engine started', 60);
     const info = await ev('window.desktop.info()');
+    assert.ok(fs.existsSync(path.resolve(__dirname, '../dist/win-unpacked/resources/TakeReview-Premiere.ccx')), 'the Premiere panel is not in the installer');
     assert.equal(info.version, require('../package.json').version); assert.equal(info.packaged, true);
     await ev(`addPaths(null, ${JSON.stringify([media])})`);
     await wait(`V && V.files.length === ${expected} && V.files.every(f => f.status === "done") && V.files.every(f => f.proxy_status !== "queued" && f.proxy_status !== "making") && V.lines.length > 0`, 'recordings transcribed into one video', 180);

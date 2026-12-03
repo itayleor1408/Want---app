@@ -19,7 +19,7 @@ os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
 os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
 os.environ.setdefault("HF_HUB_DISABLE_XET", "1")   # plain HTTPS downloads: predictable progress, fewer moving parts
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 
 
 def selftest():
@@ -100,6 +100,8 @@ def main():
         def __getattr__(self, n): return getattr(holder["api"], n)
     port = server.start(db, api=Lazy(), port=int(os.environ.get("TAKEREVIEW_PORT", "0")))
     holder["api"] = Api(db, port, server.TOKEN, VERSION)
+    from core import bridge
+    bridge.start(holder["api"])
 
     if "--browser" in sys.argv:
         import webbrowser

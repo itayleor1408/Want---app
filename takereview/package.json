@@ -1,7 +1,7 @@
 {
   "name": "takereview",
   "productName": "TakeReview",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Review raw takes fast: transcribe, compare repeats, keep the best.",
   "main": "main.js",
   "author": "TakeReview",
@@ -10,7 +10,8 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test tests/shell.test.js",
-    "dist": "electron-builder --win nsis --x64 --publish never"
+    "dist": "electron-builder --win nsis --x64 --publish never",
+    "panel": "python build/pack_panel.py"
   },
   "dependencies": {
     "electron-updater": "6.8.11"
@@ -24,11 +25,38 @@
   "build": {
     "appId": "com.itayleor.takereview",
     "productName": "TakeReview",
-    "directories": { "output": "dist" },
-    "files": ["main.js", "preload.js", "renderer/**/*", "build/icon.png", "package.json"],
-    "extraResources": [{ "from": "engine-dist/takereview-engine", "to": "engine", "filter": ["**/*"] }],
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer/**/*",
+      "build/icon.png",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "engine-dist/takereview-engine",
+        "to": "engine",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "dist-panel/TakeReview-Premiere.ccx",
+        "to": "TakeReview-Premiere.ccx"
+      }
+    ],
     "win": {
-      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
       "icon": "build/icon.ico",
       "artifactName": "TakeReview-Setup-${version}.${ext}",
       "signAndEditExecutable": false
@@ -43,7 +71,12 @@
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico"
     },
-    "publish": [{ "provider": "generic", "url": "https://github.com/itayleor1408/Want---app/releases/download/takereview-latest" }],
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://github.com/itayleor1408/Want---app/releases/download/takereview-latest"
+      }
+    ],
     "afterPack": "build/afterPack.js"
   }
 }

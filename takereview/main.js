@@ -127,6 +127,19 @@ ipcMain.handle('file:show', (_e, p) => { if (typeof p === 'string' && path.isAbs
 ipcMain.handle('folder:open', (_e, p) => { if (typeof p === 'string' && path.isAbsolute(p)) return shell.openPath(p); });
 ipcMain.handle('app:info', () => ({ version: app.getVersion(), packaged: app.isPackaged, platform: process.platform, logDir: path.join(UD(), 'logs') }));
 ipcMain.handle('theme:set', (_e, dark) => { try { win.setTitleBarOverlay(OVERLAY(dark)); } catch { } });
+// Premiere Pro panel: Creative Cloud installs a .ccx when it is opened.
+const panelFile = () => app.isPackaged ? path.join(process.resourcesPath, 'TakeReview-Premiere.ccx') : path.join(__dirname, 'dist-panel', 'TakeReview-Premiere.ccx');
+ipcMain.handle('premiere:install', async () => {
+  const f = panelFile();
+  if (!fs.existsSync(f)) return 'The Premiere panel file is missing. Reinstall TakeReview.';
+  return shell.openPath(f);      // '' on success, else the reason
+});
+ipcMain.handle('win:focus', () => {
+  if (!win || win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore();
+  // Windows only lets a background app take focus briefly: flash on top, then back to normal.
+  win.setAlwaysOnTop(true); win.show(); win.focus(); setTimeout(() => { try { win.setAlwaysOnTop(false); } catch { } }, 400);
+});
 ipcMain.handle('shell:log', () => { try { return fs.readFileSync(LOG(), 'utf8').split('\n').slice(-120).join('\n'); } catch { return ''; } });
 
 /* ---------- updates (same flow as PC Cleanup) ---------- */

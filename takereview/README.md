@@ -28,6 +28,16 @@ On first start it downloads, once, the Hebrew speech model (about 1.6 GB) and NV
   agree on is fixed (underlined; hover shows what was heard). Settings → Review & speech turns it off.
 - Panels resize by dragging their edge (double-click resets); sidebar and copy column slide away.
 
+## Premiere Pro
+The installer carries a Premiere Pro panel (`premiere-panel/`, a UXP plugin packed into `TakeReview-Premiere.ccx`).
+Settings → Premiere Pro → **Install the panel** opens it in Creative Cloud; then in Premiere: Window → UXP Plugins → TakeReview.
+- **Send selected clips** (Project panel, clips or a bin) creates a TakeReview video named after the bin.
+- **Send to Premiere** on a video: the panel imports a sequence "TakeReview – name" into a TakeReview bin, with the kept
+  takes in copy order (small handles), a marker per line, red re-shoot markers with notes, and moves recordings you
+  rejected into TakeReview › Rejected. Nothing is deleted. Without the panel, the same sequence can be saved as an
+  FCP XML file and imported with File → Import.
+- The panel and the app talk over a local bridge on 127.0.0.1:47821 (to 47825); requests from web pages are refused.
+
 ## Updates
 The app checks for updates at start and every 4 hours, downloads them in the background, and installs
 when you restart (or press **Restart now** / **Settings → App & updates → Restart and update**).

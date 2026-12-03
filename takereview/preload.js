@@ -12,6 +12,8 @@ contextBridge.exposeInMainWorld('desktop', {
   openFolder: p => ipcRenderer.invoke('folder:open', p),
   info: () => ipcRenderer.invoke('app:info'),
   shellLog: () => ipcRenderer.invoke('shell:log'),
+  installPremierePanel: () => ipcRenderer.invoke('premiere:install'),
+  focus: () => ipcRenderer.invoke('win:focus'),
   setTheme: dark => ipcRenderer.invoke('theme:set', dark),
   update: () => ipcRenderer.invoke('upd:get'),
   checkUpdate: () => ipcRenderer.invoke('upd:check'),

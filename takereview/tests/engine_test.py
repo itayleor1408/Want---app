@@ -108,6 +108,55 @@ def main():
         k = {l["id"]: l for l in v2["lines"]}
         assert k[l0["id"]]["status"] == "approved" and k[l0["id"]]["keep_take_id"] == t1["id"]
         assert k[l1["id"]]["status"] == "reshoot" and k[l1["id"]]["note"] == "needs more energy"
+        # Premiere hand-off through the local bridge, exactly as the panel does it
+        bport = None
+        for port in range(47821, 47826):
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/bridge", timeout=3) as r:
+                    if json.load(r).get("app") == "TakeReview": bport = port; break
+            except Exception: pass
+        assert bport, "Premiere bridge is not listening"
+        def bridge(route, body=None, origin=None):
+            h = {"Content-Type": "application/json"}
+            if origin: h["Origin"] = origin
+            req = urllib.request.Request(f"http://127.0.0.1:{bport}{route}", data=json.dumps(body).encode() if body is not None else None, headers=h)
+            with urllib.request.urlopen(req, timeout=60) as r: return json.load(r)
+        try: bridge("/bridge", origin="https://evil.example"); raise AssertionError("web pages must be refused")
+        except urllib.error.HTTPError as e: assert e.code == 403
+        api("send_to_premiere", vid)
+        assert any(p["id"] == vid for p in bridge("/bridge")["pending"]), "send was not queued for the panel"
+        assert api("state")["premiere"]["connected"]
+        ex = bridge("/bridge/export", {"video_id": vid})
+        import xml.etree.ElementTree as ET
+        root = ET.parse(ex["path"]).getroot()
+        assert root.tag == "xmeml" and root.find("sequence/name").text == ex["sequence"]
+        vclips = root.findall("sequence/media/video/track/clipitem")
+        a1 = root.findall("sequence/media/audio/track")[0].findall("clipitem")
+        assert ex["kept"] >= 1 and len(a1) == ex["kept"] and len(vclips) <= ex["kept"], (ex, len(vclips), len(a1))
+        assert all(c.find("file") is not None for c in vclips + a1)
+        paths = {f.find("pathurl").text for f in root.iter("file") if f.find("pathurl") is not None}
+        assert all(p.startswith("file://localhost/") for p in paths) and len(paths) == len(set(ex["used"])), paths
+        starts = [int(c.find("start").text) for c in vclips]
+        assert starts == sorted(starts) and all(int(c.find("end").text) > int(c.find("start").text) for c in vclips)
+        try:
+            import opentimelineio as otio
+            tl = otio.adapters.read_from_file(ex["path"], adapter_name="fcp_xml")
+            vt = [t for t in tl.tracks if t.kind == "Video"][0]
+            at = [t for t in tl.tracks if t.kind == "Audio"][0]
+            assert len([c for c in vt if isinstance(c, otio.schema.Clip)]) == len(vclips)
+            assert len([c for c in at if isinstance(c, otio.schema.Clip)]) == len(a1)
+            assert abs(tl.duration().to_seconds() - ex["duration"]) < 0.2, (tl.duration().to_seconds(), ex["duration"])
+            for c in vt:
+                if isinstance(c, otio.schema.Clip): assert c.media_reference.target_url.startswith("file://")
+            print("  OpenTimelineIO reads the sequence:", tl.name, f"{tl.duration().to_seconds():.1f}s", len(vclips), "clips")
+        except ImportError:
+            pass
+        bridge("/bridge/done", {"video_id": vid, "ok": True})
+        st = api("state")
+        assert not st["premiere"]["pending"] and any(x["video_id"] == vid and x["ok"] for x in st["sent"])
+        nv = bridge("/bridge/send", {"name": "From Premiere", "paths": [os.path.join(media, first)]})["video_id"]
+        assert api("state")["focus"] == nv
+        wait_files(nv, 1, "sent from Premiere")
         # groups and organisation
         g = api("create_group", "Client A"); assert api("move_video", vid, g)
         st = api("state"); assert [x for x in st["videos"] if x["id"] == vid][0]["group_id"] == g

@@ -41,6 +41,8 @@ jobs:
       - run: npm ci
       - run: node node_modules/electron/install.js
       - run: npm test
+      - name: Pack the Premiere Pro panel
+        run: python build/pack_panel.py
       - name: Build installer
         run: npx electron-builder --win nsis --x64 --publish never
       - name: Packaged app smoke test
@@ -77,7 +79,7 @@ jobs:
             exit 0
           }
           Copy-Item "dist/TakeReview-Setup-$version.exe" dist/TakeReview-Setup.exe
-          gh release upload $tag "dist/TakeReview-Setup-$version.exe" "dist/TakeReview-Setup-$version.exe.blockmap" dist/TakeReview-Setup.exe --clobber
+          gh release upload $tag "dist/TakeReview-Setup-$version.exe" "dist/TakeReview-Setup-$version.exe.blockmap" dist/TakeReview-Setup.exe dist-panel/TakeReview-Premiere.ccx --clobber
           if ($LASTEXITCODE -ne 0) { throw 'Installer upload failed' }
           # latest.yml goes last: installed apps only see the new version once its files are complete.
           gh release upload $tag dist/latest.yml --clobber

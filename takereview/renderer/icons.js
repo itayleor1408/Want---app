@@ -43,6 +43,8 @@ const ICONS = {
   panelCopy:'<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M11 4v16M6 8.5h2M6 12h2M6 15.5h2"/>',
   expand:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
   shrink:'<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>',
+  send:'<path d="M21 3 10 14"/><path d="M21 3 14.5 21l-4.5-7-7-4.5z"/>',
+  plug:'<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>',
   pauseGap:'<path d="M5 12h3M16 12h3M10 7v10M14 7v10"/>',
 };
 function icon(name, cls=''){ return `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]||''}</svg>`; }
