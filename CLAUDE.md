@@ -1,6 +1,6 @@
 # Working in this repo
 
-Five apps live here: **TakeReview** (`takereview/`, a Windows desktop app: Electron shell + Python engine, built and auto-updated by `.github/workflows/takereview.yml`; see its README), **Penny** (`want3.html`, finance), **Tempo** (`tempo/`, schedule and time) and **Connect** (`connect/`, adaptive conversations that help a mentor get to know a student: questions, challenges, profile, lesson planning) and **Research** (`research/`, a creative research hub with optional integrations: Drive, Docs, Sheets, Apple share and Shortcuts, WebDAV, universal export/import, a layered settings engine).
+Six apps live here: **TakeReview** (`takereview/`, a Windows desktop app: Electron shell + Python engine, built and auto-updated by `.github/workflows/takereview.yml`; see its README), **Penny** (`want3.html`, finance), **Tempo** (`tempo/`, schedule and time) and **Connect** (`connect/`, adaptive conversations that help a mentor get to know a student: questions, challenges, profile, lesson planning) **Research** (`research/`, a creative research hub with optional integrations: Drive, Docs, Sheets, Apple share and Shortcuts, WebDAV, universal export/import, a layered settings engine) and **Reach** (`remote/`, control a Windows PC from the phone: Python agent + phone web app + wake relay; see its README).
 The design language for both is in `.claude/skills/penny-design/SKILL.md`. Read it before touching any screen.
 
 ## The owner's standing rule: review every screen before you ship it

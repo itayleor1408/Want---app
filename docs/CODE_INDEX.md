@@ -67,6 +67,22 @@ _none_
 
 `anyProject`:4, `checkBanners`:18, `handleParams`:25, `pullInbox`:35
 
+## remote/web/index.html (810 lines, 70 symbols)
+
+`$`:193, `P`:194, `ic`:245, `esc`:246, `buzz`:247, `clamp`:248, `t`:287, `applyLang`:288, `saveS`:292, `toast`:299, `showPair`:307, `mons`:331, `M`:332, `geo`:335, `fillZoom`:341, `toStage`:342, `toMon`:343, `normV`:344, `resize`:346, `sendView`:352, `adapt`:361, `draw`:364, `send`:382, `setMsg`:383, `connect`:391, `onInfo`:422, `restoreZoom`:429, `followMonitor`:432, `keepCursorInView`:439, `renderMonSeg`:449, `placeSeg`:457, `setMon`:458, `renderTop`:463, `queueMove`:479, `clickAt`:481, `hideBars`:482, `endPt`:531, `renderKb`:559, `activeMods`:566, `clearMods`:567, `pressKey`:568, `openKb`:569, `closeKb`:572, `placeKb`:574, `renderDock`:596, `sheet`:601, `closeSheet`:614, `shb`:618, `avatar`:620, `launch`:624, `renderApps`:625, `toRun`:634, `matchApps`:635, `appRow`:636, `bindRows`:637, `renderAppList`:639, `renderWins`:658, `combo`:690, `bindCombos`:691, `renderKeys`:693, `seg`:707, `bindSeg`:708, `infoRow`:709, `renderMore`:710, `renderClip`:759, `power`:765, `saveShot`:780, `wake`:782, `renderHelp`:787, `startMain`:797
+
+## remote/agent/agent.py (285 lines, 5 symbols)
+
+`load_conf`:31, `save_conf`:38, `lan_ips`:43, `mac_address`:60, `main`:257
+
+## remote/agent/backend_win.py (275 lines, 5 symbols)
+
+`_send`:43, `_mouse`:48, `_kb`:54, `_vk`:72, `_ps`:84
+
+## remote/agent/backend_base.py (78 lines, 0 symbols)
+
+_none_
+
 ## sync_api.js (241 lines, 19 symbols)
 
 `JS`:5, `sha`:6, `kvGet`:7, `kvPut`:8, `readBody`:9, `agorot`:17, `enqueue`:22, `hashKey`:29, `bearer`:30, `scoped`:31, `resolve`:33, `verifyGoogle`:40, `googleLogin`:49, `finishLogin`:58, `emailOn`:83, `sendCode`:84, `emailLogin`:93, `syncApi`:117, `syncCore`:138

@@ -73,3 +73,13 @@ flowchart LR
 Research is local-first: every integration is optional and the app needs no account. Google Docs and Sheets are made by uploading a DOCX or CSV to Drive with conversion (one narrow permission, no Docs API). Notion, Adobe, Frame.io, Figma and Slack have no browser-safe API, so they get import files (Notion ZIP, EDL, CSV, moodboard). Format: `docs/research-format.md`.
 
 Research also has a Chrome extension (`research/extension/`): a content script adds a Save button to each ad in the Meta Ads Library, the service worker keeps an inbox in `chrome.storage.local`, and the app pulls and clears it through `externally_connectable` (`importInbox` in `research/conn.js`). Details: `research/extension/README.md`.
+
+## Reach (`remote/`): phone remote for a Windows PC
+```mermaid
+flowchart LR
+  PH[remote/web/index.html<br/>phone app, canvas + gestures] <-->|WebSocket /ws: view, input, JPEG frames| AG[remote/agent/agent.py<br/>aiohttp server on the PC]
+  AG --> BW[backend_win.py<br/>mss capture, SendInput, windows, power]
+  AG --> BD[backend_demo.py<br/>fake 2-monitor desktop, --demo]
+  PH -->|Wake PC| RL[remote/relay/wake_relay.py<br/>always-on device, magic packet]
+```
+The phone sends the visible rectangle of a monitor (`view`); the agent crops and scales only that part, so zooming in gets sharper. Frames wait for the phone's `ack` (flow control).
