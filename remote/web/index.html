@@ -154,6 +154,13 @@ code{font:700 13.5px ui-monospace,Menlo,Consolas,monospace;background:var(--fl2)
 </style>
 </head>
 <body>
+<div id="boot" style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:30px;text-align:center;font-weight:700;color:#9b9ba3">
+  <div style="font-size:22px;color:#f2f2f5">Reach</div><div id="bootMsg">Loading… / טוען…</div>
+</div>
+<script>
+window.onerror=function(m,src,line){var b=document.getElementById('boot');if(!b)return;b.style.display='flex';
+  document.getElementById('bootMsg').innerHTML='Reach could not start on this browser. / Reach לא הצליח לעלות בדפדפן הזה.<br><br><span style="font:600 13px monospace;color:#ff6a60;direction:ltr;display:block">'+String(m).replace(/</g,'&lt;')+' (line '+line+')</span><br>'+navigator.userAgent.replace(/</g,'&lt;');};
+</script>
 <div id="pair" class="hide va">
   <div class="logo" id="logo"></div>
   <h1 data-t="Connect to your PC"></h1>
@@ -284,7 +291,8 @@ const HE={
 'Undo':'ביטול','Something went wrong on the PC':'משהו השתבש במחשב','Screen 1':'מסך 1','Screen 2':'מסך 2','Typed':'הוקלד','Open on PC':'לפתוח במחשב',
 };
 let LANG=localStorage.getItem('reach.lang')||((navigator.language||'').startsWith('he')?'he':'en');
-const t=k=>LANG==='he'?(HE[k]??k):({awake_i:'While Reach runs, the PC never goes to sleep (screens still turn off), so you can always reach it.',quality_i:'Auto adapts to your network. Sharp is best for reading text. Fast is for slow networks.',mode_i:'Trackpad: move the pointer like on a laptop. Touch: tap exactly where you want.',wake_i:"A PC that is off can't answer your phone. Another always-on device at home (router, Raspberry Pi, old PC) tells it to wake. Steps in remote/README.md."}[k]??k);
+const EN={awake_i:'While Reach runs, the PC never goes to sleep (screens still turn off), so you can always reach it.',quality_i:'Auto adapts to your network. Sharp is best for reading text. Fast is for slow networks.',mode_i:'Trackpad: move the pointer like on a laptop. Touch: tap exactly where you want.',wake_i:"A PC that is off can't answer your phone. Another always-on device at home (router, Raspberry Pi, old PC) tells it to wake. Steps in remote/README.md."};
+const t=k=>{const d=LANG==='he'?HE:EN;return k in d?d[k]:k};
 function applyLang(){document.documentElement.lang=LANG;document.documentElement.dir=LANG==='he'?'rtl':'ltr';document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t))}
 
 /* ================= settings ================= */
@@ -379,6 +387,7 @@ function draw(){ if(drawQ)return;drawQ=true;requestAnimationFrame(()=>{drawQ=fal
 
 /* ================= connection ================= */
 let retryT,retries=0;
+function toImage(blob){if(window.createImageBitmap)return createImageBitmap(blob);return new Promise((ok,bad)=>{const i=new Image(),u=URL.createObjectURL(blob);i.onload=()=>{URL.revokeObjectURL(u);ok(i)};i.onerror=bad;i.src=u})}
 function send(m){ if(ws&&ws.readyState===1)ws.send(JSON.stringify(m)) }
 function setMsg(kind){
   const el=$('#msg');el.classList.toggle('hide',!kind);$('#dot').className='dot '+(kind?(kind==='wait'?'wait':''):'on');
@@ -398,7 +407,7 @@ function connect(){
     if(typeof e.data!=='string'){ // the picture for the frame header that came just before
       const meta=pendingMeta;pendingMeta=null;if(!meta)return;
       adapt(performance.now()-lastSent);
-      if(e.data.size){try{const bmp=await createImageBitmap(e.data);if(frame&&frame.close)frame.close();frame=bmp;frameRect={...meta.rect,mon:meta.mon}}catch(_){}}
+      if(e.data.size){try{const bmp=await toImage(e.data);if(frame&&frame.close)frame.close();frame=bmp;frameRect={...meta.rect,mon:meta.mon}}catch(_){}}
       if(meta.cur&&performance.now()-curLocalT>250)cur=meta.cur;
       followMonitor(meta.cur);
       draw();lastSent=performance.now();send({t:'ack'});setMsg(null);return;
@@ -618,7 +627,7 @@ function closeSheet(now){
 }
 const shb=()=>$('#shb');
 const COLORS=['#ef6f5e','#f59e42','#e7b416','#3ccf92','#2bb5c9','#5b8cff','#8a6cf0','#d660b3'];
-const avatar=(n)=>{let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))>>>0;return `<div class="av" style="background:${COLORS[h%COLORS.length]}">${esc((n.match(/[\p{L}\p{N}]/u)||['?'])[0].toUpperCase())}</div>`};
+const avatar=(n)=>{let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))>>>0;return `<div class="av" style="background:${COLORS[h%COLORS.length]}">${esc((n.replace(/[\s\-_.()\[\]0-9]/g,'')[0]||n[0]||'?').toUpperCase())}</div>`};
 
 /* ----- apps ----- */
 let APPS=null,appQ='';
@@ -803,6 +812,7 @@ function startMain(){
 addEventListener('resize',()=>{resize();renderMonSeg()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!ws||ws.readyState>1)){retries=0;connect()}});
 applyLang();
+$('#boot').remove();
 if(TOKEN)startMain();else showPair();
 if('serviceWorker' in navigator&&isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
