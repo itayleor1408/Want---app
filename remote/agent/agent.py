@@ -127,6 +127,7 @@ class Agent:
             return web.Response(status=401)
         ws = web.WebSocketResponse(heartbeat=20, max_msg_size=8 << 20)
         await ws.prepare(req)
+        print(f"  Phone connected ({req.remote})", flush=True)
         st = {"view": None, "ack": asyncio.Event(), "dirty": asyncio.Event(), "last": None}
         st["ack"].set()
         sender = asyncio.create_task(self.stream(ws, st))
@@ -141,6 +142,7 @@ class Agent:
                     print("command failed:", e, file=sys.stderr)
         finally:
             sender.cancel()
+            print("  Phone disconnected", flush=True)
         return ws
 
     async def send_info(self, ws):
@@ -162,7 +164,14 @@ class Agent:
                 continue
             t0 = time.perf_counter()
             loop = asyncio.get_running_loop()
-            jpg, rect, cur = await loop.run_in_executor(self.cap, self.b.grab, v)
+            try:
+                jpg, rect, cur = await loop.run_in_executor(self.cap, self.b.grab, v)
+            except Exception as e:  # show it, on the PC and on the phone, instead of spinning forever
+                print("screen capture failed:", repr(e), file=sys.stderr, flush=True)
+                if not ws.closed:
+                    await ws.send_json({"t": "error", "s": f"Screen capture failed: {e!r}"})
+                await asyncio.sleep(2)
+                continue
             h = hashlib.blake2b(jpg, digest_size=8).digest()
             vkey = json.dumps(v, sort_keys=True)
             if h != last_hash or cur != last_cur or vkey != last_view:
@@ -271,6 +280,7 @@ def main():
     conf = load_conf()
     if a.new_pin:
         conf["pin"], conf["tokens"] = "", []
+    print("  Starting Reach...", flush=True)
     agent = Agent(B(), conf)
     print("\n  Reach is running. On your phone (same Wi-Fi), open:")
     for ip in lan_ips() or ["<this-pc-ip>"]:

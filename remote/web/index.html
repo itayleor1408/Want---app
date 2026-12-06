@@ -259,7 +259,7 @@ const HE={
 'Tap ☆ on an app to keep it here.':'הקישו ☆ ליד אפליקציה כדי לשמור אותה כאן.','Opening':'פותח','Loading…':'טוען…','No apps match.':'אין אפליקציות תואמות.',
 'Show desktop':'שולחן עבודה','Task view':'תצוגת משימות','Screen':'מסך','Minimized':'ממוזער','Minimize':'למזער','Maximize':'להגדיל','Restore':'לשחזר','Other screen':'למסך השני','Close':'לסגור',
 'No open windows.':'אין חלונות פתוחים.','Closed':'נסגר','Shortcuts':'קיצורים','Media':'מדיה','Editing':'עריכה','Browser':'דפדפן','Window':'חלון',
-'Copy':'העתקה','Paste':'הדבקה','Cut':'גזירה','Undo':'ביטול','Redo':'שחזור','Select all':'בחירת הכל','Save':'שמירה','Find':'חיפוש',
+'Copy':'העתקה','Paste':'הדבקה','Cut':'גזירה','Undo':'ביטול','Something went wrong on the PC':'משהו השתבש במחשב','Redo':'שחזור','Select all':'בחירת הכל','Save':'שמירה','Find':'חיפוש',
 'Switch app':'החלפת אפליקציה','Snap left':'הצמדה שמאלה','Snap right':'הצמדה ימינה','Close window':'סגירת חלון','Screenshot':'צילום מסך','Task Manager':'מנהל המשימות','Files':'קבצים','Start':'התחל',
 'New tab':'כרטיסייה חדשה','Close tab':'סגירת כרטיסייה','Reopen tab':'פתיחה מחדש','Refresh':'רענון','Back':'אחורה','Forward':'קדימה','Zoom in':'הגדלה','Zoom out':'הקטנה',
 'Volume down':'עוצמה −','Mute':'השתקה','Volume up':'עוצמה +','Previous':'הקודם','Play/Pause':'הפעלה/השהיה','Next':'הבא',
@@ -281,7 +281,7 @@ const HE={
 'Slide a finger':'החלקת אצבע','Tap where you want':'הקשה במקום הרצוי','Touch and slide':'נגיעה והחלקה',
 'wake_i':'מחשב כבוי לא יכול לענות לטלפון. מכשיר אחר בבית שתמיד דלוק (נתב, Raspberry Pi, מחשב ישן) שולח לו "קום". הוראות ב-remote/README.md.',
 'Wake relay address':'כתובת ממסר ההתעוררות',"This PC's address":'הכתובת של המחשב','Not set up':'לא מוגדר','Set up':'מוגדר',
-'Undo':'ביטול','Screen 1':'מסך 1','Screen 2':'מסך 2','Typed':'הוקלד','Open on PC':'לפתוח במחשב',
+'Undo':'ביטול','Something went wrong on the PC':'משהו השתבש במחשב','Screen 1':'מסך 1','Screen 2':'מסך 2','Typed':'הוקלד','Open on PC':'לפתוח במחשב',
 };
 let LANG=localStorage.getItem('reach.lang')||((navigator.language||'').startsWith('he')?'he':'en');
 const t=k=>LANG==='he'?(HE[k]??k):({awake_i:'While Reach runs, the PC never goes to sleep (screens still turn off), so you can always reach it.',quality_i:'Auto adapts to your network. Sharp is best for reading text. Fast is for slow networks.',mode_i:'Trackpad: move the pointer like on a laptop. Touch: tap exactly where you want.',wake_i:"A PC that is off can't answer your phone. Another always-on device at home (router, Raspberry Pi, old PC) tells it to wake. Steps in remote/README.md."}[k]??k);
@@ -409,6 +409,7 @@ function connect(){
     else if(m.t==='apps'){APPS=m.list;if(openSheet==='apps')renderApps()}
     else if(m.t==='windows'){WINS=m.list;if(openSheet==='wins')renderWins()}
     else if(m.t==='clip'){CLIP=m.s;if(openSheet==='more')renderClip()}
+    else if(m.t==='error'){const el=$('#msg');el.classList.remove('hide');el.innerHTML=`<div class="ic" style="width:64px;height:64px">${ic('mon',30)}</div><h2>${esc(t('Something went wrong on the PC'))}</h2><p style="direction:ltr;font-size:13px">${esc(m.s)}</p><button class="btn" id="retry">${esc(t('Try again'))}</button>`;$('#retry').onclick=()=>{retries=0;connect()}}
     else if(m.t==='toast')toast(t(m.k==='clip_sent'?'Sent to the PC clipboard':m.k));
   };
   ws.onclose=e=>{
