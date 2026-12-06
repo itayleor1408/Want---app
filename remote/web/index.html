@@ -98,8 +98,11 @@ nav button:active{transform:scale(.92)}nav button.on{color:var(--t);background:v
 .gc{background:var(--fl);border-radius:18px;overflow:hidden}
 .gr{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 12px;width:100%;text-align:start;border-top:1px solid var(--hr);transition:background .15s}
 .gr:first-child{border-top:0}button.gr:active,.gr[role=button]:active{background:var(--fl)}
-.gt{flex:1;min-width:0}.gt b{display:block;font-size:15.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gt small{display:block;color:var(--s);font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.av{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:16px;color:#fff;flex:none}
+.gt{flex:1;min-width:0;text-align:start}:root[dir=rtl] .gt b{text-align:right}.gt b{display:block;font-size:15.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gt small{display:block;color:var(--s);font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.av{position:relative;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:16px;color:#fff;flex:none;transition:background .2s}
+.av img{position:absolute;inset:3px;width:calc(100% - 6px);height:calc(100% - 6px);object-fit:contain;opacity:0;transition:opacity .2s}
+.av.im{background:transparent!important;color:transparent}.av.im img{opacity:1}
+.fav .av.im{background:var(--fl2)!important}.fav .av img{inset:9px;width:calc(100% - 18px);height:calc(100% - 18px)}
 .ic{width:38px;height:38px;border-radius:50%;background:var(--fl2);display:grid;place-items:center;flex:none}
 .star{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:var(--s);transition:transform .3s var(--spring),color .2s}.star.on{color:#f5b638}.star:active{transform:scale(.8)}
 .star.on svg{fill:currentColor}
@@ -116,7 +119,7 @@ nav button:active{transform:scale(.92)}nav button.on{color:var(--t);background:v
 .row .k{min-width:52px;height:46px}
 .fav{flex:none;width:76px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;font-weight:700;text-align:center;transition:transform .25s var(--spring)}
 .fav:active{transform:scale(.92)}.fav .av{width:52px;height:52px;border-radius:16px;font-size:20px}
-.fav span{width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fav span{width:100%;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .acts{display:grid;grid-template-rows:0fr;transition:grid-template-rows .35s cubic-bezier(.3,1.1,.5,1)}.acts>div{min-height:0;overflow:hidden}
 .acts.o{grid-template-rows:1fr}
 .pills{display:flex;gap:6px;padding:0 12px 12px;flex-wrap:wrap}
@@ -627,7 +630,9 @@ function closeSheet(now){
 }
 const shb=()=>$('#shb');
 const COLORS=['#ef6f5e','#f59e42','#e7b416','#3ccf92','#2bb5c9','#5b8cff','#8a6cf0','#d660b3'];
-const avatar=(n)=>{let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))>>>0;return `<div class="av" style="background:${COLORS[h%COLORS.length]}">${esc((n.replace(/[\s\-_.()\[\]0-9]/g,'')[0]||n[0]||'?').toUpperCase())}</div>`};
+// real Windows icon from the PC; the coloured letter shows until it loads, and stays if there is none
+const iconUrl=(p,w)=>`api/icon?token=${encodeURIComponent(TOKEN)}${p?'&p='+encodeURIComponent(p):''}${w?'&w='+w:''}`;
+const avatar=(n,src)=>{let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))>>>0;return `<div class="av" style="background:${COLORS[h%COLORS.length]}">${esc((n.replace(/[\s\-_.()\[\]0-9]/g,'')[0]||n[0]||'?').toUpperCase())}${src?`<img src="${esc(src)}" alt="" loading="lazy" decoding="async" onload="this.parentNode.classList.add('im')" onerror="this.remove()">`:''}</div>`};
 
 /* ----- apps ----- */
 let APPS=null,appQ='';
@@ -643,7 +648,7 @@ function renderApps(){
 }
 const toRun=s=>/^[\w-]+(\.[\w-]+)+(\/|$)/.test(s)&&!/\s/.test(s)?'https://'+s:s;
 function matchApps(){const q=appQ.trim().toLowerCase();if(!APPS||!q)return [];return APPS.filter(a=>a.name.toLowerCase().includes(q)).sort((a,b)=>a.name.toLowerCase().indexOf(q)-b.name.toLowerCase().indexOf(q))}
-function appRow(a){const fav=S.favs.some(f=>f.path===a.path);return `<div class="gr" role="button" data-p="${esc(a.path)}">${avatar(a.name)}<div class="gt"><b>${esc(a.name)}</b></div><button class="star ${fav?'on':''}" aria-label="favorite">${ic('star',20)}</button></div>`}
+function appRow(a){const fav=S.favs.some(f=>f.path===a.path);return `<div class="gr" role="button" data-p="${esc(a.path)}">${avatar(a.name,iconUrl(a.path))}<div class="gt"><b dir="auto">${esc(a.name)}</b></div><button class="star ${fav?'on':''}" aria-label="favorite">${ic('star',20)}</button></div>`}
 function bindRows(el,list){el.querySelectorAll('.gr[data-p]').forEach(r=>{const a=list.find(x=>x.path===r.dataset.p);
   r.onclick=e=>{if(e.target.closest('.star')){const on=S.favs.some(f=>f.path===a.path);S.favs=on?S.favs.filter(f=>f.path!==a.path):[...S.favs,a];saveS();buzz();renderAppList();return}launch(a)}})}
 function renderAppList(){
@@ -655,7 +660,7 @@ function renderAppList(){
     bindRows(el,m);$('#runQ').onclick=()=>launch({name:q,path:toRun(q)});return;
   }
   const favs=S.favs,rec=S.recent.filter(r=>!favs.some(f=>f.path===r.path)).slice(0,4);
-  const fv=l=>`<div class="row">${l.map(a=>`<button class="fav" data-p="${esc(a.path)}">${avatar(a.name)}<span>${esc(a.name)}</span></button>`).join('')}</div>`;
+  const fv=l=>`<div class="row">${l.map(a=>`<button class="fav" data-p="${esc(a.path)}">${avatar(a.name,iconUrl(a.path))}<span dir="auto">${esc(a.name)}</span></button>`).join('')}</div>`;
   el.innerHTML=`<div class="gl">${esc(t('Favorites'))}</div>${favs.length?fv(favs):`<div class="empty">${esc(t('Tap ☆ on an app to keep it here.'))}</div>`}
    ${rec.length?`<div class="gl">${esc(t('Recent'))}</div>${fv(rec)}`:''}
    <div class="gl">${esc(t('All apps'))}</div>${APPS?`<div class="gc">${APPS.map(appRow).join('')}</div>`:`<div class="empty">${esc(t('Loading…'))}</div>`}`;
@@ -674,7 +679,7 @@ function renderWins(){
   if(!WINS){b.innerHTML=quick+`<div class="empty">${esc(t('Loading…'))}</div>`;bindCombos(b);return}
   const ms=[...new Set(WINS.map(w=>w.mon))].sort();
   b.innerHTML=quick+(WINS.length?ms.map(mi=>`<div class="gl">${esc(t('Screen'))} ${mi}</div><div class="gc">${WINS.filter(w=>w.mon===mi).map(w=>`
-    <div class="gw"><div class="gr" role="button" data-id="${w.id}">${avatar(w.app||w.title)}<div class="gt"><b>${esc(w.title)}</b><small>${esc(w.app)}${w.min?' · '+esc(t('Minimized')):''}</small></div>
+    <div class="gw"><div class="gr" role="button" data-id="${w.id}">${avatar(w.app||w.title,iconUrl(w.exe,w.id))}<div class="gt"><b dir="auto">${esc(w.title)}</b><small>${esc(w.app)}${w.min?' · '+esc(t('Minimized')):''}</small></div>
       <button class="ii ${winOpen===w.id?'o':''}" data-more="${w.id}">${ic('chev',18)}</button></div>
       <div class="acts ${winOpen===w.id?'o':''}"><div><div class="pills">
         <button class="pill" data-op="min">${ic('min',16)}${esc(t('Minimize'))}</button>

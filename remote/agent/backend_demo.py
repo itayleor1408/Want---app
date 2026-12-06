@@ -127,7 +127,7 @@ class DemoBackend(BaseBackend):
         print("demo: open", p)
 
     def windows(self):
-        return [{k: w[k] for k in ("id", "title", "app", "mon", "min", "max")} for w in self.wins]
+        return [{**{k: w[k] for k in ("id", "title", "app", "mon", "min", "max")}, "exe": f"C:/Apps/{w['app']}.exe"} for w in self.wins]
 
     def winop(self, h, op):
         w = next((w for w in self.wins if w["id"] == h), None)
@@ -145,6 +145,31 @@ class DemoBackend(BaseBackend):
             dx = 2560 if w["mon"] == 1 else -2560
             x0, y0, x1, y1 = w["box"]
             w["box"], w["mon"] = (x0 + dx, y0, x1 + dx, y1), 3 - w["mon"]
+
+    def icon(self, path=None, hwnd=None):
+        """Drawn stand-ins for real icons; a few apps have none, to show the letter fallback."""
+        import io
+        name = path or next((w["app"] for w in self.wins if w["id"] == hwnd), "")
+        name = name.split("/")[-1].replace(".exe", "")
+        if not name or name in ("Steam", "Zoom", "olk"):
+            return None
+        h = sum(map(ord, name))
+        cols = [(0, 120, 215), (234, 67, 53), (30, 215, 96), (88, 101, 242), (16, 124, 65), (255, 140, 0), (120, 80, 200)]
+        im = Image.new("RGBA", (48, 48))
+        d = ImageDraw.Draw(im)
+        c = cols[h % len(cols)]
+        if h % 3 == 0:
+            d.ellipse([4, 4, 44, 44], fill=c)
+            d.ellipse([16, 16, 32, 32], fill=(255, 255, 255))
+        elif h % 3 == 1:
+            d.rounded_rectangle([6, 4, 42, 44], 6, fill=c)
+            d.rectangle([12, 12, 36, 16], fill=(255, 255, 255))
+            d.rectangle([12, 22, 30, 26], fill=(255, 255, 255))
+        else:
+            d.polygon([(24, 3), (45, 40), (3, 40)], fill=c)
+        buf = io.BytesIO()
+        im.save(buf, "PNG")
+        return buf.getvalue()
 
     def clip_get(self):
         return self.clip

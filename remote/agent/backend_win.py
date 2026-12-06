@@ -91,6 +91,7 @@ def _ps(script, data=None):
 class WinBackend(BaseBackend):
     def __init__(self):
         self.tl = threading.local()
+        self.icons = {}
 
     # ----- screen -----
     def _monitors(self):
@@ -208,20 +209,20 @@ class WinBackend(BaseBackend):
                 return True
             pid = W.DWORD()
             u32.GetWindowThreadProcessId(h, ctypes.byref(pid))
-            exe = ""
+            exe, full = "", ""
             hp = k32.OpenProcess(0x1000, False, pid.value)
             if hp:
                 sz = W.DWORD(520)
                 pb = ctypes.create_unicode_buffer(520)
                 if k32.QueryFullProcessImageNameW(hp, 0, pb, ctypes.byref(sz)):
-                    exe = Path(pb.value).stem
+                    full, exe = pb.value, Path(pb.value).stem
                 k32.CloseHandle(hp)
             r = W.RECT()
             u32.GetWindowRect(h, ctypes.byref(r))
             cx, cy = (r.left + r.right) // 2, (r.top + r.bottom) // 2
             mon = next((i for i, m in enumerate(mons, 1)
                         if m["x"] <= cx < m["x"] + m["w"] and m["y"] <= cy < m["y"] + m["h"]), 1)
-            out.append({"id": int(h), "title": title, "app": exe, "mon": mon,
+            out.append({"id": int(h), "title": title, "app": exe, "exe": full, "mon": mon,
                         "min": bool(u32.IsIconic(h)), "max": bool(u32.IsZoomed(h))})
             return True
 
@@ -246,6 +247,24 @@ class WinBackend(BaseBackend):
         elif op == "tomon":  # Windows' own "move to next monitor"
             self._focus(h)
             self.key("right", ["win", "shift"])
+
+    # ----- icons -----
+    def icon(self, path=None, hwnd=None):
+        key = (path, hwnd)
+        if key not in self.icons:
+            import icons_win
+            data = None
+            try:
+                if path and "ApplicationFrameHost" not in path:
+                    data = icons_win.file_icon(path)
+                if not data and hwnd:
+                    data = icons_win.window_icon(hwnd)
+            except Exception as e:
+                print("icon failed:", path, hwnd, e)
+            if len(self.icons) > 600:
+                self.icons.clear()
+            self.icons[key] = data
+        return self.icons[key]
 
     # ----- clipboard -----
     def clip_get(self):

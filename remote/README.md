@@ -49,7 +49,10 @@ Pick one:
 
 ## Away from home
 Install **Tailscale** (free) on the PC and the phone, sign in to both, and open `http://<pc-name>:8765`.
-Nothing is opened to the internet. `tailscale serve 8765` adds HTTPS so the app also opens instantly offline.
+Nothing is opened to the internet.
+**Pair once:** the phone remembers the code per address. Use the Tailscale address (`http://<pc-name>:8765`) at home
+too (keep Tailscale on in the phone), and it is one address everywhere, so the code is asked only once.
+On iPhone, pair inside the home-screen icon itself; it does not share memory with Safari. `tailscale serve 8765` adds HTTPS so the app also opens instantly offline.
 Do **not** port-forward 8765 on your router.
 
 ## Safety

@@ -97,6 +97,16 @@ class Agent:
     async def ping(self, req):
         return web.json_response({"name": socket.gethostname(), "ok": True, "paired": bool(self.authed(req))})
 
+    async def icon(self, req):
+        if not self.authed(req):
+            return web.Response(status=401)
+        p, h = req.query.get("p") or None, req.query.get("w")
+        loop = asyncio.get_running_loop()  # icons are drawn on the capture thread (COM + GDI stay on one thread)
+        data = await loop.run_in_executor(self.cap, self.b.icon, p, int(h) if h and h.isdigit() else None)
+        if not data:
+            return web.Response(status=404, headers={"Cache-Control": "private, max-age=3600"})
+        return web.Response(body=data, content_type="image/png", headers={"Cache-Control": "private, max-age=604800"})
+
     async def upload(self, req):
         if not self.authed(req):
             return web.Response(status=401)
@@ -244,6 +254,7 @@ class Agent:
         a = web.Application(client_max_size=2 << 30)
         a.router.add_post("/api/pair", self.pair)
         a.router.add_get("/api/ping", self.ping)
+        a.router.add_get("/api/icon", self.icon)
         a.router.add_post("/api/upload", self.upload)
         a.router.add_get("/ws", self.ws)
 
