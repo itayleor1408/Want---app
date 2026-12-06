@@ -4,7 +4,7 @@ Your phone becomes a remote for your Windows PC: see both monitors, move the mou
 type, open apps, switch windows, send files and text, lock / sleep / restart, and wake the PC when it is off.
 
 ## Set up (5 minutes, once)
-1. Install Python 3.10+ on the PC (python.org, tick "Add to PATH").
+1. Download the repo to the PC (GitHub › Code › Download ZIP) and unzip it. Python installs itself if missing.
 2. Double-click **`Start Reach.bat`**. Windows asks about the firewall: allow **Private networks**.
 3. The window shows an address like `http://192.168.1.10:8765` and a **6-digit code**.
 4. On your phone (same Wi-Fi) open that address, type the code. Then *Share › Add to Home Screen* to get an app icon.
