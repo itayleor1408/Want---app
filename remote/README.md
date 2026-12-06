@@ -3,7 +3,15 @@
 Your phone becomes a remote for your Windows PC: see both monitors, move the mouse like a laptop trackpad,
 type, open apps, switch windows, send files and text, lock / sleep / restart, and wake the PC when it is off.
 
-## Set up (5 minutes, once)
+## Install or update with one line
+Right-click **Start** > **Terminal (Admin)**, paste, press Enter:
+```
+irm https://raw.githubusercontent.com/itayleor1408/Want---app/refs/heads/claude/lucid-turing-5svmqn/remote/install.ps1 | iex
+```
+It installs Python and Tailscale if missing, downloads Reach, opens the firewall port, makes Reach start with
+Windows, starts it, and prints the addresses and pairing code. Run the same line again to update.
+
+## Set up by hand (if you prefer)
 1. Download the repo to the PC (GitHub › Code › Download ZIP) and unzip it. Python installs itself if missing.
 2. Double-click **`Start Reach.bat`**. Windows asks about the firewall: allow **Private networks**.
 3. The window shows an address like `http://192.168.1.10:8765` and a **6-digit code**.
