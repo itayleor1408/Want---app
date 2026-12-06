@@ -351,7 +351,11 @@ function geo(){ // where the monitor sits on the phone right now
   const m=M(),f=Math.min(W/m.w,H/m.h),sc=f*V.z;
   const vw=Math.min(m.w,W/sc),vh=Math.min(m.h,H/sc);
   const vx=clamp(V.cx*m.w-vw/2,0,m.w-vw),vy=clamp(V.cy*m.h-vh/2,0,m.h-vh);
-  return {m,sc,vw,vh,vx,vy,ox:(W-vw*sc)/2,oy:(H-vh*sc)/2,f};
+  // keep the bottom of the PC screen (the taskbar) above the bars when there is room
+  const ih=vh*sc,hid=document.getElementById('main').classList.contains('hid');
+  const bot=hid?0:(S.mode==='pad'&&getComputedStyle(document.getElementById('mb')).display!=='none'?140:84);
+  const oy=Math.max(0,Math.min((H-ih)/2,H-bot-ih));
+  return {m,sc,vw,vh,vx,vy,ox:(W-vw*sc)/2,oy,f};
 }
 const fillZoom=()=>{const m=M(),w=W||innerWidth,h=H||innerHeight;return Math.max(w/m.w,h/m.h)/Math.min(w/m.w,h/m.h)};
 function toStage(nx,ny){const g=geo();return [(nx*g.m.w-g.vx)*g.sc+g.ox,(ny*g.m.h-g.vy)*g.sc+g.oy]}
@@ -505,7 +509,7 @@ const SPEED={slow:.7,normal:1,fast:1.5};
 function queueMove(dx,dy){mvAcc.dx+=dx;mvAcc.dy+=dy;if(mvQ)return;mvQ=true;requestAnimationFrame(()=>{mvQ=false;const {dx,dy}=mvAcc;mvAcc={dx:0,dy:0};if(Math.abs(dx)+Math.abs(dy)<.3)return;send({t:'move',dx,dy});
   if(cur&&cur.x!=null){const m=M();cur={...cur,x:clamp(cur.x+dx/m.w,0,.999),y:clamp(cur.y+dy/m.h,0,.999)};curLocalT=performance.now();movedT=curLocalT;draw();keepCursorInView()}})}
 function clickAt(px,py,b='left',a='click'){const [x,y]=toMon(px,py);send({t:'moveto',mon:S.mon,x,y});send({t:'btn',b,a});cur={...(cur||{}),x,y};curLocalT=performance.now();draw()}
-function hideBars(on){$('#main').classList.toggle('hid',on)}
+function hideBars(on){$('#main').classList.toggle('hid',on);draw()}
 cv.addEventListener('pointerdown',e=>{
   cv.setPointerCapture(e.pointerId);PT.set(e.pointerId,{x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,t:performance.now()});
   const n=PT.size;
