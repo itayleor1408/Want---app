@@ -1,9 +1,4 @@
 """Shared screen-grab logic. A backend gives: monitor list, raw capture of a region, cursor position."""
-import io
-
-from PIL import Image
-
-MAX_PIXELS = 1600 * 1600  # cap on what we send, keeps frames small on phone data
 
 
 class BaseBackend:
@@ -34,7 +29,8 @@ class BaseBackend:
         ms = self.monitors()
         return ms[i] if 0 <= i < len(ms) else ms[1]
 
-    def grab(self, v):
+    def capture(self, v):
+        """The visible part of a monitor at full resolution, its rectangle, and the pointer."""
         m = self.mon(int(v.get("mon", 1)))
         x = min(max(float(v.get("x", 0)), 0), 1)
         y = min(max(float(v.get("y", 0)), 0), 1)
@@ -43,17 +39,11 @@ class BaseBackend:
         L, T = m["x"] + round(x * m["w"]), m["y"] + round(y * m["h"])
         W, H = max(1, round(w * m["w"])), max(1, round(h * m["h"]))
         img = self._raw(L, T, W, H)
-        pw, ph = int(v.get("pw", 1280)), int(v.get("ph", 720))
-        s = min(pw / W, ph / H, 1.0, (MAX_PIXELS / (W * H)) ** 0.5)
-        if s < 1:
-            img = img.resize((max(1, round(W * s)), max(1, round(H * s))), Image.BILINEAR)
-        buf = io.BytesIO()
-        img.save(buf, "JPEG", quality=int(min(max(v.get("q", 70), 20), 92)), optimize=False)
         cx, cy = self._cursor()
         cur = {"ax": cx, "ay": cy}  # absolute, so the phone can follow the mouse to another monitor
         if m["x"] <= cx < m["x"] + m["w"] and m["y"] <= cy < m["y"] + m["h"]:
             cur.update(x=(cx - m["x"]) / m["w"], y=(cy - m["y"]) / m["h"])
-        return buf.getvalue(), {"x": x, "y": y, "w": w, "h": h}, cur
+        return img, {"x": x, "y": y, "w": w, "h": h}, cur
 
     def move_to(self, mon, x, y):
         m = self.mon(mon)

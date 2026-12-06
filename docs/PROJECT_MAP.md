@@ -83,3 +83,4 @@ flowchart LR
   PH -->|Wake PC| RL[remote/relay/wake_relay.py<br/>always-on device, magic packet]
 ```
 The phone sends the visible rectangle of a monitor (`view`); the agent crops and scales only that part, so zooming in gets sharper. Frames wait for the phone's `ack` (flow control).
+`encoder.py` sends only changed strips (merged rectangles) as JPEG patches onto the phone's backing canvas, sends a lighter full picture on big changes, and sharpens only the changed area once the screen is still. In Auto it sets quality from the bandwidth measured between each frame and its `ack`, and reports it to the phone (`net`).

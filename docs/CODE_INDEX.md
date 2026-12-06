@@ -67,21 +67,25 @@ _none_
 
 `anyProject`:4, `checkBanners`:18, `handleParams`:25, `pullInbox`:35
 
-## remote/web/index.html (826 lines, 72 symbols)
+## remote/web/index.html (840 lines, 74 symbols)
 
-`$`:203, `P`:204, `ic`:255, `esc`:256, `buzz`:257, `clamp`:258, `t`:298, `applyLang`:299, `saveS`:303, `toast`:310, `showPair`:318, `mons`:342, `M`:343, `geo`:346, `fillZoom`:352, `toStage`:353, `toMon`:354, `normV`:355, `resize`:357, `sendView`:363, `adapt`:372, `draw`:375, `toImage`:393, `send`:394, `setMsg`:395, `connect`:403, `onInfo`:435, `restoreZoom`:442, `followMonitor`:445, `keepCursorInView`:452, `renderMonSeg`:462, `placeSeg`:470, `setMon`:471, `renderTop`:476, `queueMove`:492, `clickAt`:494, `hideBars`:495, `endPt`:544, `renderKb`:572, `activeMods`:579, `clearMods`:580, `pressKey`:581, `openKb`:582, `closeKb`:585, `placeKb`:587, `renderDock`:609, `sheet`:614, `closeSheet`:627, `shb`:631, `iconUrl`:634, `avatar`:635, `launch`:639, `renderApps`:640, `toRun`:649, `matchApps`:650, `appRow`:651, `bindRows`:652, `renderAppList`:654, `renderWins`:673, `combo`:705, `bindCombos`:706, `renderKeys`:708, `seg`:722, `bindSeg`:723, `infoRow`:724, `renderMore`:725, `renderClip`:774, `power`:780, `saveShot`:795, `wake`:797, `renderHelp`:802, `startMain`:812
+`$`:204, `P`:205, `ic`:256, `esc`:257, `buzz`:258, `clamp`:259, `t`:299, `applyLang`:300, `saveS`:304, `toast`:311, `showPair`:319, `mons`:343, `M`:344, `geo`:350, `fillZoom`:356, `toStage`:357, `toMon`:358, `normV`:359, `resize`:361, `sendView`:367, `draw`:376, `toImage`:394, `send`:395, `netLevel`:396, `netText`:398, `netDot`:400, `setMsg`:402, `connect`:411, `onInfo`:448, `restoreZoom`:455, `followMonitor`:458, `keepCursorInView`:465, `renderMonSeg`:475, `placeSeg`:483, `setMon`:484, `renderTop`:489, `queueMove`:505, `clickAt`:507, `hideBars`:508, `endPt`:557, `renderKb`:585, `activeMods`:592, `clearMods`:593, `pressKey`:594, `openKb`:595, `closeKb`:598, `placeKb`:600, `renderDock`:622, `sheet`:627, `closeSheet`:640, `shb`:644, `iconUrl`:647, `avatar`:648, `launch`:652, `renderApps`:653, `toRun`:662, `matchApps`:663, `appRow`:664, `bindRows`:665, `renderAppList`:667, `renderWins`:686, `combo`:718, `bindCombos`:719, `renderKeys`:721, `seg`:735, `bindSeg`:736, `infoRow`:737, `renderMore`:738, `renderClip`:788, `power`:794, `saveShot`:809, `wake`:811, `renderHelp`:816, `startMain`:826
 
-## remote/agent/agent.py (306 lines, 5 symbols)
+## remote/agent/agent.py (314 lines, 5 symbols)
 
-`load_conf`:31, `save_conf`:38, `lan_ips`:43, `mac_address`:60, `main`:277
+`load_conf`:32, `save_conf`:39, `lan_ips`:44, `mac_address`:61, `main`:285
 
 ## remote/agent/backend_win.py (294 lines, 5 symbols)
 
 `_send`:43, `_mouse`:48, `_kb`:54, `_vk`:72, `_ps`:84
 
-## remote/agent/backend_base.py (78 lines, 0 symbols)
+## remote/agent/backend_base.py (68 lines, 0 symbols)
 
 _none_
+
+## remote/agent/encoder.py (149 lines, 1 symbols)
+
+`_jpeg`:23
 
 ## sync_api.js (241 lines, 19 symbols)
 

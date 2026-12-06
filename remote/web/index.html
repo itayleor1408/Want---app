@@ -45,7 +45,8 @@ h1{font-size:32px;font-weight:800;letter-spacing:-.035em;margin:0 0 8px;text-ali
 .top>*{pointer-events:auto}
 .chip{display:flex;align-items:center;gap:7px;height:40px;padding:0 13px;border-radius:20px;font-weight:800;font-size:14px;min-width:0;max-width:132px}
 .chip b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dot{width:8px;height:8px;border-radius:50%;background:var(--s);flex:none}.dot.on{background:var(--a);box-shadow:0 0 0 3px color-mix(in srgb,var(--a) 25%,transparent)}.dot.wait{background:#f5b638}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--s);flex:none}.dot.on{background:var(--a);box-shadow:0 0 0 3px color-mix(in srgb,var(--a) 25%,transparent)}.dot.wait,.dot.slow{background:#f5b638}.dot.bad{background:var(--r)}
+.gval{font-size:13.5px;font-weight:700;color:var(--s);white-space:nowrap}
 .sp{flex:1}
 .seg{position:relative;display:flex;border-radius:20px;padding:3px;height:40px}
 .seg i{position:absolute;top:3px;bottom:3px;left:0;width:0;border-radius:17px;background:var(--fl2);transition:left .4s cubic-bezier(.3,1.3,.5,1),width .4s cubic-bezier(.3,1.3,.5,1)}
@@ -284,7 +285,7 @@ const HE={
 'Language':'שפה','Theme':'ערכת נושא','Dark':'כהה','Light':'בהירה','Forget this PC':'לשכוח את המחשב','How to use':'איך משתמשים','Wake-on-LAN':'Wake-on-LAN',
 'Trackpad':'משטח מגע','Touch':'מגע ישיר','Mouse: trackpad':'עכבר: משטח מגע','Mouse: touch':'עכבר: מגע ישיר',
 'awake_i':'כל עוד Reach פועל, המחשב לא נרדם (המסכים עדיין נכבים). ככה תמיד אפשר להגיע אליו.',
-'quality_i':'אוטו מתאים את עצמו לרשת. חדה טובה לקריאת טקסט. מהירה טובה לרשת איטית.',
+'quality_i':'אוטו מודד את ה-Wi-Fi ומתאים את עצמו: קל יותר כשדברים זזים, חד כשהמסך עומד. חדה טובה לקריאת טקסט. מהירה חוסכת הכי הרבה נתונים.','Connection':'חיבור','Measuring…':'מודד…','net_good':'טוב','net_slow':'איטי','net_weak':'חלש','Weak Wi-Fi: lighter picture':'Wi-Fi חלש: תמונה קלה יותר',
 'mode_i':'משטח מגע: הזיזו את הסמן כמו במחשב נייד. מגע ישיר: הקישו בדיוק במקום שרוצים.',
 'Move the pointer':'הזזת הסמן','Click':'לחיצה','Right-click':'לחיצה ימנית','Drag':'גרירה','Scroll':'גלילה','Zoom':'זום','Hide the bars':'הסתרת הסרגלים',
 '1 finger':'אצבע אחת','Tap':'הקשה','2-finger tap, or hold':'הקשה בשתי אצבעות, או לחיצה ארוכה','Tap, then tap and slide':'הקשה, ואז הקשה והחלקה','2 fingers up or down':'שתי אצבעות למעלה או למטה','Pinch':'צביטה','3-finger tap':'הקשה בשלוש אצבעות',
@@ -294,7 +295,7 @@ const HE={
 'Undo':'ביטול','Something went wrong on the PC':'משהו השתבש במחשב','Screen 1':'מסך 1','Screen 2':'מסך 2','Typed':'הוקלד','Open on PC':'לפתוח במחשב',
 };
 let LANG=localStorage.getItem('reach.lang')||((navigator.language||'').startsWith('he')?'he':'en');
-const EN={awake_i:'While Reach runs, the PC never goes to sleep (screens still turn off), so you can always reach it.',quality_i:'Auto adapts to your network. Sharp is best for reading text. Fast is for slow networks.',mode_i:'Trackpad: move the pointer like on a laptop. Touch: tap exactly where you want.',wake_i:"A PC that is off can't answer your phone. Another always-on device at home (router, Raspberry Pi, old PC) tells it to wake. Steps in remote/README.md."};
+const EN={net_good:'Good',net_slow:'Slow',net_weak:'Weak',awake_i:'While Reach runs, the PC never goes to sleep (screens still turn off), so you can always reach it.',quality_i:'Auto measures your Wi-Fi and adjusts by itself: lighter while things move, sharp once the screen is still. Sharp is best for reading text. Fast saves the most data.',mode_i:'Trackpad: move the pointer like on a laptop. Touch: tap exactly where you want.',wake_i:"A PC that is off can't answer your phone. Another always-on device at home (router, Raspberry Pi, old PC) tells it to wake. Steps in remote/README.md."};
 const t=k=>{const d=LANG==='he'?HE:EN;return k in d?d[k]:k};
 function applyLang(){document.documentElement.lang=LANG;document.documentElement.dir=LANG==='he'?'rtl':'ltr';document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t))}
 
@@ -341,7 +342,10 @@ let V={z:1,cx:.5,cy:.5}; // zoom (1 = whole monitor fits) and centre, in monitor
 let W=0,H=0,DPR=1;
 const mons=()=>INFO?INFO.monitors:[{i:1,x:0,y:0,w:1920,h:1080}];
 const M=()=>mons().find(m=>m.i===S.mon)||mons()[1]||mons()[0];
-const QUAL={auto:{q:62,fps:15,res:1},sharp:{q:85,fps:10,res:1},fast:{q:42,fps:20,res:.6}};
+const FPS={auto:15,sharp:12,fast:15};
+let NET=null; // measured by the PC: {kbps, rtt}
+// the screen picture lives on its own canvas; the PC sends only the parts that changed
+const fb=document.createElement('canvas'),fbx=fb.getContext('2d');
 
 function geo(){ // where the monitor sits on the phone right now
   const m=M(),f=Math.min(W/m.w,H/m.h),sc=f*V.z;
@@ -361,15 +365,12 @@ function resize(){
 }
 let viewQ=false;
 function sendView(){ if(viewQ)return;viewQ=true;requestAnimationFrame(()=>{viewQ=false;
-  const g=geo(),q=QUAL[S.q]||QUAL.auto;normV();
-  const scale=DPR*q.res*(S.q==='auto'?autoRes:1);
-  send({t:'view',mon:g.m.i,x:g.vx/g.m.w,y:g.vy/g.m.h,w:g.vw/g.m.w,h:g.vh/g.m.h,pw:Math.round(g.vw*g.sc*scale),ph:Math.round(g.vh*g.sc*scale),q:S.q==='auto'?autoQ:q.q,fps:q.fps,seq:++seq});
+  const g=geo();normV();
+  send({t:'view',mon:g.m.i,x:g.vx/g.m.w,y:g.vy/g.m.h,w:g.vw/g.m.w,h:g.vh/g.m.h,pw:Math.round(g.vw*g.sc*DPR),ph:Math.round(g.vh*g.sc*DPR),qm:S.q,fps:FPS[S.q]||15,seq:++seq});
   draw();
   if(INFO){S.zoom[S.mon]=V;saveS()}
 })}
 // auto quality: a slow round trip lowers quality, a fast one brings it back
-let autoQ=62,autoRes=1,lastSent=0;
-function adapt(ms){ if(ms>260){autoQ=Math.max(35,autoQ-6);autoRes=Math.max(.5,autoRes-.08)} else if(ms<110){autoQ=Math.min(72,autoQ+2);autoRes=Math.min(1,autoRes+.03)} }
 
 let drawQ=false;
 function draw(){ if(drawQ)return;drawQ=true;requestAnimationFrame(()=>{drawQ=false;
@@ -392,9 +393,16 @@ function draw(){ if(drawQ)return;drawQ=true;requestAnimationFrame(()=>{drawQ=fal
 let retryT,retries=0;
 function toImage(blob){if(window.createImageBitmap)return createImageBitmap(blob);return new Promise((ok,bad)=>{const i=new Image(),u=URL.createObjectURL(blob);i.onload=()=>{URL.revokeObjectURL(u);ok(i)};i.onerror=bad;i.src=u})}
 function send(m){ if(ws&&ws.readyState===1)ws.send(JSON.stringify(m)) }
+function netLevel(){if(!NET||!NET.kbps)return 'on';if(NET.kbps<800||NET.rtt>400)return 'bad';if(NET.kbps<3000||NET.rtt>150)return 'slow';return 'on'}
+// numbers stay left-to-right inside Hebrew text
+function netText(){if(!NET||!NET.kbps)return esc(t('Measuring…'));const l=netLevel();return esc(t(l==='on'?'net_good':l==='slow'?'net_slow':'net_weak'))+' · <bdi dir="ltr">'+(NET.kbps>=1000?(NET.kbps/1000).toFixed(1)+' Mbps':NET.kbps+' kbps')+(NET.rtt?' · '+NET.rtt+' ms':'')+'</bdi>'}
+let netWarned=false;
+function netDot(){if(!live||!$('#msg').classList.contains('hide'))return;const l=netLevel();$('#dot').className='dot '+l;
+  if(l!=='on'&&!netWarned){netWarned=true;flash(t('Weak Wi-Fi: lighter picture'))}}
 function setMsg(kind){
-  const el=$('#msg');el.classList.toggle('hide',!kind);$('#dot').className='dot '+(kind?(kind==='wait'?'wait':''):'on');
-  if(!kind)return;
+  const el=$('#msg');el.classList.toggle('hide',!kind);
+  if(!kind){netDot();return}
+  $('#dot').className='dot '+(kind==='wait'?'wait':'');
   if(kind==='wait'){el.innerHTML=`<div class="spin"></div><p style="margin-top:12px">${esc(t('Connecting…'))}</p>`;return}
   el.innerHTML=`<div class="ic" style="width:64px;height:64px">${ic('mon',30)}</div><h2>${esc(t('PC is offline'))}</h2><p>${esc(t("It's off, asleep, or Reach isn't running."))}</p>
    <button class="btn" id="retry">${esc(t('Try again'))}</button>${S.relay?`<button class="btn ghost" id="wakeB">${ic('wake',20)} ${esc(t('Wake PC'))}</button>`:''}`;
@@ -409,15 +417,20 @@ function connect(){
   ws.onmessage=async e=>{
     if(typeof e.data!=='string'){ // the picture for the frame header that came just before
       const meta=pendingMeta;pendingMeta=null;if(!meta)return;
-      adapt(performance.now()-lastSent);
-      if(e.data.size){try{const bmp=await toImage(e.data);if(frame&&frame.close)frame.close();frame=bmp;frameRect={...meta.rect,mon:meta.mon}}catch(_){}}
+      try{
+        if(meta.key&&(fb.width!==meta.size[0]||fb.height!==meta.size[1])){fb.width=meta.size[0];fb.height=meta.size[1]}
+        let off=0;
+        for(const [x,y,w,h,len] of meta.patches){const im=await toImage(e.data.slice(off,off+len,'image/jpeg'));off+=len;fbx.drawImage(im,x,y,w,h);if(im.close)im.close()}
+        if(meta.key){frame=fb;frameRect={...meta.rect,mon:meta.mon}}
+      }catch(_){}
       if(meta.cur&&performance.now()-curLocalT>250)cur=meta.cur;
       followMonitor(meta.cur);
-      draw();lastSent=performance.now();send({t:'ack'});setMsg(null);return;
+      draw();send({t:'ack'});setMsg(null);return;
     }
     const m=JSON.parse(e.data);
     if(m.t==='frame'){pendingMeta=m;}
     else if(m.t==='info')onInfo(m);
+    else if(m.t==='net'){NET=m;netDot();if(openSheet==='more'){const n=$('#netV');if(n)n.innerHTML=netText()}}
     else if(m.t==='apps'){APPS=m.list;if(openSheet==='apps')renderApps()}
     else if(m.t==='windows'){WINS=m.list;if(openSheet==='wins')renderWins()}
     else if(m.t==='clip'){CLIP=m.s;if(openSheet==='more')renderClip()}
@@ -749,6 +762,7 @@ function renderMore(){
     <div class="gi" style="padding:8px 2px 0">${esc(t("This PC's address"))}: <code>${esc(S.mac||'—')}</code></div></div></div>
   <div class="gl">${esc(t('Settings'))}</div>
   <div class="gc">
+    <div class="gw"><div class="gr"><div class="gt"><b>${esc(t('Connection'))}</b></div><span class="gval" id="netV">${netText()}</span></div></div>
     ${infoRow('Quality','quality_i',seg('qS',[['auto','Auto'],['sharp','Sharp'],['fast','Fast']],S.q))}
     ${infoRow('Pointer speed','',seg('spS',[['slow','Slow'],['normal','Normal'],['fast','Fast']],S.speed))}
     ${infoRow('Language','',seg('lgS',[['en','English'],['he','עברית']],LANG))}

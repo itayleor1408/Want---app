@@ -8,7 +8,6 @@ The first time, it prints a 6-digit pairing code; the phone asks for it once.
 """
 import argparse
 import asyncio
-import hashlib
 import io
 import json
 import os
@@ -21,6 +20,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from aiohttp import web, WSMsgType
+
+from encoder import Encoder
 
 HERE = Path(__file__).resolve().parent
 WEB = HERE.parent / "web"
@@ -160,14 +161,19 @@ class Agent:
                             "awake": self.conf["awake"], "mac": mac_address(), "ips": lan_ips(),
                             "demo": self.b.demo})
 
+    def _frame(self, enc, v):
+        raw, rect, cur = self.b.capture(v)
+        return enc.step(raw, rect, cur, v)
+
     async def stream(self, ws, st):
         """Send a frame whenever the phone has drawn the previous one (natural flow control)."""
-        last_hash, last_cur, last_view = None, None, None
+        enc = st["enc"] = Encoder()
+        last_stats = 0.0
         while not ws.closed:
             try:
-                await asyncio.wait_for(st["ack"].wait(), 2)
+                await asyncio.wait_for(st["ack"].wait(), 5)
             except asyncio.TimeoutError:
-                pass  # phone missed an ack, carry on
+                st["inflight"] = None  # phone missed an ack, carry on
             v = st["view"]
             if not v:
                 await asyncio.sleep(0.05)
@@ -175,23 +181,22 @@ class Agent:
             t0 = time.perf_counter()
             loop = asyncio.get_running_loop()
             try:
-                jpg, rect, cur = await loop.run_in_executor(self.cap, self.b.grab, v)
+                out = await loop.run_in_executor(self.cap, self._frame, enc, v)
             except Exception as e:  # show it, on the PC and on the phone, instead of spinning forever
                 print("screen capture failed:", repr(e), file=sys.stderr, flush=True)
                 if not ws.closed:
                     await ws.send_json({"t": "error", "s": f"Screen capture failed: {e!r}"})
                 await asyncio.sleep(2)
                 continue
-            h = hashlib.blake2b(jpg, digest_size=8).digest()
-            vkey = json.dumps(v, sort_keys=True)
-            if h != last_hash or cur != last_cur or vkey != last_view:
+            if out:
+                header, payload = out
                 st["ack"].clear()
-                await ws.send_json({"t": "frame", "rect": rect, "cur": cur, "mon": int(v.get("mon", 1)), "seq": v.get("seq", 0)})
-                if h != last_hash or vkey != last_view:
-                    await ws.send_bytes(jpg)
-                else:
-                    await ws.send_bytes(b"")  # cursor only
-                last_hash, last_cur, last_view = h, cur, vkey
+                st["inflight"] = (time.perf_counter(), len(payload), header["key"])
+                await ws.send_json({"t": "frame", **header})
+                await ws.send_bytes(payload)
+            if time.perf_counter() - last_stats > 2:
+                last_stats = time.perf_counter()
+                await ws.send_json({"t": "net", **enc.stats()})
             fps = max(2, min(30, int(v.get("fps", 15))))
             wait = 1 / fps - (time.perf_counter() - t0)
             if wait > 0:
@@ -212,6 +217,9 @@ class Agent:
             st["view"] = m
             st["ack"].set()
         elif t == "ack":
+            inf = st.pop("inflight", None)
+            if inf and st.get("enc"):
+                st["enc"].measured(inf[1], time.perf_counter() - inf[0], inf[2])
             st["ack"].set()
         elif t == "move":
             b.move_rel(float(m["dx"]), float(m["dy"]))

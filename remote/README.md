@@ -29,6 +29,12 @@ type, open apps, switch windows, send files and text, lock / sleep / restart, an
 - **More:** keep PC awake, lock, screens off, restart / shut down (5 seconds to undo), clipboard both ways,
   send files (to *Downloads › From phone*), save a screenshot, quality, pointer speed, Hebrew/English, light/dark.
 
+## Weak Wi-Fi
+Reach sends only the parts of the screen that change (typing a letter is about 1 KB), sends lighter pictures
+while things move and sharpens them once the screen is still. In *Auto* it measures your connection and adjusts
+by itself. The dot next to the PC name turns amber (slow) or red (weak); *More › Connection* shows the speed.
+On very weak Wi-Fi choose *Quality › Fast*.
+
 ## Turning the PC on from your phone
 A PC that is **off can't answer anything**, so the phone needs help from something at home that is always on.
 Pick one:
