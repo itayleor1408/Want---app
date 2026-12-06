@@ -506,7 +506,7 @@ let flashT;function flash(s){const z=$('#zb');z.textContent=s;z.classList.add('o
 /* ================= gestures ================= */
 const PT=new Map();let G=null;let lastTap={t:0,x:0,y:0},lpT=null,mvAcc={dx:0,dy:0},mvQ=false;
 const SPEED={slow:.7,normal:1,fast:1.5};
-function queueMove(dx,dy){mvAcc.dx+=dx;mvAcc.dy+=dy;if(mvQ)return;mvQ=true;requestAnimationFrame(()=>{mvQ=false;const {dx,dy}=mvAcc;mvAcc={dx:0,dy:0};if(Math.abs(dx)+Math.abs(dy)<.3)return;send({t:'move',dx,dy});
+function queueMove(dx,dy){mvAcc.dx+=dx;mvAcc.dy+=dy;if(mvQ)return;mvQ=true;requestAnimationFrame(()=>{mvQ=false;const {dx,dy}=mvAcc;mvAcc={dx:0,dy:0};if(!dx&&!dy)return;send({t:'move',dx,dy}); /* the PC keeps fractions, so even tiny moves count */
   if(cur&&cur.x!=null){const m=M();cur={...cur,x:clamp(cur.x+dx/m.w,0,.999),y:clamp(cur.y+dy/m.h,0,.999)};curLocalT=performance.now();movedT=curLocalT;draw();keepCursorInView()}})}
 function clickAt(px,py,b='left',a='click'){const [x,y]=toMon(px,py);send({t:'moveto',mon:S.mon,x,y});send({t:'btn',b,a});cur={...(cur||{}),x,y};curLocalT=performance.now();draw()}
 function hideBars(on){$('#main').classList.toggle('hid',on);draw()}
@@ -514,7 +514,7 @@ cv.addEventListener('pointerdown',e=>{
   cv.setPointerCapture(e.pointerId);PT.set(e.pointerId,{x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,t:performance.now()});
   const n=PT.size;
   if(n===1){
-    G={n:1,moved:false,t:performance.now(),drag:false,lastX:e.clientX,lastY:e.clientY,tapDrag:false,max:1};
+    G={n:1,hist:[],moved:false,t:performance.now(),drag:false,lastX:e.clientX,lastY:e.clientY,tapDrag:false,max:1};
     if(S.mode==='pad'&&performance.now()-lastTap.t<300&&Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<40)G.tapDrag=true;
     clearTimeout(lpT);lpT=setTimeout(()=>{if(G&&!G.moved&&PT.size===1){G.long=true;buzz(18);
       if(S.mode==='pad')send({t:'btn',b:'right',a:'click'});else clickAt(e.clientX,e.clientY,'right')}},520);
@@ -537,6 +537,7 @@ cv.addEventListener('pointermove',e=>{
       const dx=p.x-px,dy=p.y-py,v=Math.hypot(dx,dy)/dt; // px per ms
       const acc=clamp(.6+v*1.1,.6,2.6)*SPEED[S.speed],g=geo(),k=acc/Math.max(g.sc,.18)*.55;
       queueMove(dx*k,dy*k);
+      G.hist.push({t:e.timeStamp,f:Math.hypot(dx,dy),x:dx*k,y:dy*k});if(G.hist.length>12)G.hist.shift();
     }else{
       const [x,y]=toMon(p.x,p.y);
       if(!G.drag){const [x0,y0]=toMon(p.x0,p.y0);send({t:'moveto',mon:S.mon,x:x0,y:y0});send({t:'btn',b:'left',a:'down'});G.drag=true;buzz(10)}
@@ -563,6 +564,12 @@ function endPt(e){
   if(!G)return;
   if(PT.size>0){return}
   clearTimeout(lpT);const dur=performance.now()-G.t;
+  // lift wobble: a fingertip rolls a little as it leaves the glass. If the finger barely moved in its
+  // last 40 ms, take that last bit back (as laptop trackpads do), so the pointer stays where you aimed.
+  if(S.mode==='pad'&&G.moved&&G.hist&&G.hist.length){
+    const last=G.hist.filter(h=>e.timeStamp-h.t<40),f=last.reduce((a,h)=>a+h.f,0);
+    if(last.length&&f<4&&f<G.hist.reduce((a,h)=>a+h.f,0)*.5)queueMove(-last.reduce((a,h)=>a+h.x,0),-last.reduce((a,h)=>a+h.y,0));
+  }
   if(G.drag){send({t:'btn',b:'left',a:'up'})}
   else if(G.max===3&&!G.moved&&dur<400){hideBars(!$('#main').classList.contains('hid'));buzz()}
   else if(G.max===2&&!G.moved&&dur<350){buzz();if(S.mode==='pad')send({t:'btn',b:'right',a:'click'});else clickAt(G.mx,G.my,'right')}

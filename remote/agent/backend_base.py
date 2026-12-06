@@ -46,10 +46,20 @@ class BaseBackend:
         return img, {"x": x, "y": y, "w": w, "h": h}, cur
 
     def move_to(self, mon, x, y):
+        self._rem = (0.0, 0.0)
         m = self.mon(mon)
         self._set_cursor(m["x"] + min(max(x, 0), 0.9999) * m["w"], m["y"] + min(max(y, 0), 0.9999) * m["h"])
 
     def move_rel(self, dx, dy):
+        # The mouse only takes whole pixels. Keep the leftover fractions and add them to the next move,
+        # otherwise slow, careful moves (0.4 px at a time) are cut to 0 and the pointer never moves.
+        rx, ry = getattr(self, "_rem", (0.0, 0.0))
+        dx, dy = dx + rx, dy + ry
+        ix, iy = int(round(dx)), int(round(dy))
+        self._rem = (dx - ix, dy - iy)
+        if not ix and not iy:
+            return
+        dx, dy = ix, iy
         cx, cy = self._cursor()
         a = self.monitors()[0]
         nx = min(max(cx + dx, a["x"]), a["x"] + a["w"] - 1)
