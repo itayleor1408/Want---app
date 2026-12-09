@@ -87,23 +87,23 @@ _none_
 
 `_jpeg`:23
 
-## hush/panel/index.html (553 lines, 23 symbols)
+## hush/panel/index.html (599 lines, 24 symbols)
 
-`t`:192, `ic`:235, `api`:242, `pull`:247, `push`:251, `media`:257, `$`:262, `el`:263, `chips`:265, `group`:274, `toggleRow`:290, `chipRow`:295, `fitRows`:311, `boot`:315, `render`:326, `segTo`:429, `paintSlider`:440, `paintHero`:446, `paint`:473, `cep`:515, `openUrl`:516, `startAgent`:520, `showDown`:530
+`t`:192, `ic`:235, `api`:242, `pull`:247, `push`:251, `media`:257, `$`:262, `el`:263, `chips`:265, `group`:274, `toggleRow`:290, `chipRow`:295, `fitRows`:311, `boot`:315, `render`:326, `segTo`:430, `paintSlider`:441, `paintHero`:447, `paintMusic`:475, `paint`:498, `cep`:542, `openUrl`:543, `startAgent`:547, `showDown`:567
 
-## hush/agent/agent.py (291 lines, 2 symbols)
+## hush/agent/agent.py (402 lines, 3 symbols)
 
-`make_app`:159, `main`:264
+`_packages`:248, `make_app`:260, `main`:375
 
-## hush/agent/ducker.py (153 lines, 1 symbols)
+## hush/agent/ducker.py (157 lines, 1 symbols)
 
 `approach`:10
 
-## hush/agent/audio_win.py (101 lines, 0 symbols)
+## hush/agent/audio_win.py (118 lines, 0 symbols)
 
 _none_
 
-## hush/agent/media_win.py (134 lines, 1 symbols)
+## hush/agent/media_win.py (152 lines, 1 symbols)
 
 `_tap`:26
 
@@ -111,11 +111,23 @@ _none_
 
 `_post_form`:27
 
-## hush/agent/settings.py (118 lines, 6 symbols)
+## hush/agent/settings.py (126 lines, 7 symbols)
 
-`load`:64, `save`:73, `apply_patch`:80, `threshold`:99, `exes`:103, `app_of`:111
+`load`:66, `save`:75, `apply_patch`:82, `music_exes`:101, `threshold`:107, `exes`:111, `app_of`:119
 
-## hush/agent/demo.py (73 lines, 0 symbols)
+## hush/agent/demo.py (81 lines, 0 symbols)
+
+_none_
+
+## hush/agent/check.py (113 lines, 1 symbols)
+
+`head`:16
+
+## shelf/index.html (495 lines, 27 symbols)
+
+`t`:186, `es`:191, `esc`:192, `host`:193, `canRead`:204, `readDir`:206, `stat`:212, `fileUrl`:217, `ext`:223, `saveF`:228, `scan`:230, `load`:247, `demoLib`:266, `$`:278, `el`:279, `sec`:280, `shown`:287, `keep`:308, `thumb`:310, `paint`:335, `paintFolders`:391, `paintBar`:402, `toast`:421, `addFolder`:428, `paintSheet`:440, `sheet`:453, `doImport`:459
+
+## shelf/host/shelf.jsx (112 lines, 0 symbols)
 
 _none_
 

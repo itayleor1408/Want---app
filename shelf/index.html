@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Shelf</title>
+<style>
+:root{--bg:#f4f4f6;--c:#fff;--t:#111113;--s:#8a8a91;--s2:#5c5c63;--hr:rgba(0,0,0,.06);--fl:rgba(118,118,128,.1);--fl2:rgba(118,118,128,.18);--a:#13a068;--r:#ec4a3e;--gs:rgba(255,255,255,.88);--sheet:#fbfbfd;--sh:0 0 0 .5px rgba(0,0,0,.05),0 1px 2px rgba(0,0,0,.03),0 10px 30px rgba(0,0,0,.05);--sheen:rgba(255,255,255,.6);--amb1:rgba(19,160,104,.11);--amb2:rgba(80,110,255,.08);--tile:#e7e7ea;color-scheme:light;
+--spring:cubic-bezier(.3,1.6,.5,1);--soft-spring:cubic-bezier(.3,1.4,.5,1);--ease-out:cubic-bezier(.2,.8,.2,1)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#121214;--c:#1c1c20;--t:#f2f2f5;--s:#9b9ba3;--s2:#bcbcc3;--hr:rgba(255,255,255,.06);--fl:rgba(255,255,255,.07);--fl2:rgba(255,255,255,.13);--a:#3ccf92;--r:#ff6a60;--gs:rgba(30,30,35,.86);--sheet:#1f1f24;--sh:inset 0 .5px 0 rgba(255,255,255,.09),0 0 0 .5px rgba(255,255,255,.06),0 10px 30px rgba(0,0,0,.25);--sheen:rgba(255,255,255,.035);--amb1:rgba(60,207,146,.09);--amb2:rgba(110,120,255,.09);--tile:#2a2a30;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#121214;--c:#1c1c20;--t:#f2f2f5;--s:#9b9ba3;--s2:#bcbcc3;--hr:rgba(255,255,255,.06);--fl:rgba(255,255,255,.07);--fl2:rgba(255,255,255,.13);--a:#3ccf92;--r:#ff6a60;--gs:rgba(30,30,35,.86);--sheet:#1f1f24;--sh:inset 0 .5px 0 rgba(255,255,255,.09),0 0 0 .5px rgba(255,255,255,.06),0 10px 30px rgba(0,0,0,.25);--sheen:rgba(255,255,255,.035);--amb1:rgba(60,207,146,.09);--amb2:rgba(110,120,255,.09);--tile:#2a2a30;color-scheme:dark}
+
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--t);font:500 15px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(70% 45% at 10% -5%,var(--amb1),transparent 70%),radial-gradient(60% 40% at 105% 40%,var(--amb2),transparent 70%)}
+
+/* chrome */
+#top{position:sticky;top:0;z-index:12;padding:12px 16px 10px;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(16px) saturate(170%);-webkit-backdrop-filter:blur(16px) saturate(170%);box-shadow:0 10px 14px -12px rgba(0,0,0,.12)}
+#wrap{max-width:720px;margin:0 auto}
+header{display:flex;align-items:center;gap:10px}
+h1{flex:1;font-size:22px;font-weight:800;letter-spacing:-.03em;margin:0;display:flex;align-items:baseline;gap:8px;min-width:0}
+h1 b{font-size:13px;font-weight:700;color:var(--s);letter-spacing:0;white-space:nowrap}
+.rb{width:34px;height:34px;border-radius:50%;background:var(--fl);display:grid;place-items:center;color:var(--s2);flex:none;transition:transform .25s var(--spring),background .2s}
+.rb:active{transform:scale(.9)}
+.rb.on{background:var(--a);color:#fff}
+#find{display:flex;align-items:center;gap:9px;margin-top:11px;background:var(--fl);border-radius:14px;padding:0 12px;height:40px;color:var(--s)}
+#find input{flex:1;min-width:0;background:none;border:0;outline:0;font:600 15px/1 inherit;color:var(--t);padding:0}
+#find input::placeholder{color:var(--s)}
+#clr{color:var(--s);display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--fl2)}
+
+/* folder chips */
+#fold{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;margin-top:10px;padding:1px 0}
+#fold::-webkit-scrollbar{display:none}
+.chip{flex:none;max-width:160px;padding:7px 13px;border-radius:12px;background:var(--fl);font-size:13.5px;font-weight:700;color:var(--s2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background .2s,color .2s,transform .25s var(--spring)}
+.chip:active{transform:scale(.94)}
+.chip.on{background:var(--t);color:var(--bg)}
+.chip.add{color:var(--a);display:flex;align-items:center;gap:5px}
+
+/* grid */
+#scroll{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;display:flex;flex-direction:column}
+#scroll::-webkit-scrollbar{display:none}
+#body{flex:1;max-width:720px;width:100%;margin:0 auto;padding:4px 16px 120px;display:flex;flex-direction:column}
+#state{flex:1;display:flex}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(102px,1fr));gap:10px}
+.tile{position:relative;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;text-align:start;border-radius:16px;transition:transform .22s var(--spring)}
+.tile:active{transform:scale(.94)}
+.th{position:relative;aspect-ratio:1;border-radius:16px;overflow:hidden;background:var(--tile);box-shadow:0 0 0 .5px var(--hr);display:grid;place-items:center;color:var(--s)}
+.th img,.th video{width:100%;height:100%;object-fit:cover;display:block;background:var(--tile)}
+.tn{margin:6px 3px 0;font-size:11.5px;font-weight:700;line-height:1.25;color:var(--s2);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.dur{position:absolute;inset-block-end:5px;inset-inline-end:5px;padding:2px 5px;border-radius:6px;background:rgba(0,0,0,.6);color:#fff;font-size:10.5px;font-weight:800;letter-spacing:-.01em;font-variant-numeric:tabular-nums;direction:ltr}
+.tag{position:absolute;inset-block-start:5px;inset-inline-start:5px;padding:2px 5px;border-radius:6px;background:rgba(0,0,0,.52);color:#fff;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.03em;direction:ltr}
+.ck{position:absolute;inset:0;border-radius:inherit;background:color-mix(in srgb,var(--a) 34%,transparent);box-shadow:inset 0 0 0 3px var(--a);opacity:0;transition:opacity .2s}
+.ck i{position:absolute;inset-block-start:6px;inset-inline-end:6px;width:22px;height:22px;border-radius:50%;background:var(--a);color:#fff;display:grid;place-items:center;transform:scale(.5);transition:transform .3s var(--spring)}
+.tile.sel .ck{opacity:1}.tile.sel .ck i{transform:scale(1)}
+.tile.sel .tn{color:var(--t)}
+
+/* states */
+.state{margin:auto;padding:30px 20px 60px;text-align:center;max-width:330px}
+.state .ico{width:62px;height:62px;border-radius:22px;background:var(--fl);display:grid;place-items:center;color:var(--s);margin:0 auto 14px}
+.state h2{font-size:18px;font-weight:800;letter-spacing:-.02em;margin:0 0 7px}
+.state p{font-size:13.5px;font-weight:600;color:var(--s);line-height:1.5;margin:0}
+.note{margin:0 4px 11px;font-size:12px;font-weight:600;color:var(--s);line-height:1.4;text-align:center}
+.state .go{margin-top:16px;display:inline-flex;align-items:center;gap:8px;padding:12px 20px;border-radius:15px;background:var(--a);color:#fff;font-size:15px;font-weight:800;box-shadow:0 6px 18px color-mix(in srgb,var(--a) 32%,transparent);transition:transform .25s var(--spring)}
+.state .go:active{transform:scale(.95)}
+.skel{aspect-ratio:1;border-radius:16px;background:var(--tile);animation:pulse 1.3s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:.5}50%{opacity:.85}}
+
+/* folders sheet */
+#sheet{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;justify-content:flex-end;background:rgba(0,0,0,.4);opacity:0;transition:opacity .3s}
+#sheet.o{opacity:1}
+#sheet>div{background:var(--sheet);border-radius:26px 26px 0 0;padding:18px 18px 22px;max-height:82%;overflow-y:auto;scrollbar-width:none;transform:translateY(100%);transition:transform .4s var(--ease-out)}
+#sheet.o>div{transform:none}
+#sheet h2{font-size:18px;font-weight:800;letter-spacing:-.02em;margin:0 0 3px}
+#sheet p.why{font-size:13px;font-weight:600;color:var(--s);margin:0 0 14px;line-height:1.45}
+.frow{display:flex;align-items:center;gap:11px;padding:11px 0;border-block-start:1px solid var(--hr)}
+.frow .fi{width:34px;height:34px;border-radius:11px;background:var(--fl);display:grid;place-items:center;color:var(--s);flex:none}
+.frow .fc{flex:1;min-width:0;display:block}
+.frow .fn,.frow .fp{display:block}
+.frow .fn{font-size:14.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.frow .fp{font-size:11.5px;font-weight:600;color:var(--s);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:ltr;text-align:start;margin-top:1px}
+:root[dir=rtl] .frow .fp{text-align:end}
+.frow .fx{width:30px;height:30px;border-radius:50%;background:var(--fl);display:grid;place-items:center;color:var(--s);flex:none}
+.wide{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:16px;padding:13px;border-radius:16px;background:var(--fl);font-size:15px;font-weight:800;color:var(--t);transition:transform .25s var(--spring)}
+.wide:active{transform:scale(.97)}
+.wide.pri{background:var(--a);color:#fff}
+
+/* import bar */
+#bar{position:fixed;inset-inline:0;inset-block-end:0;z-index:20;padding:10px 16px calc(14px + env(safe-area-inset-bottom));background:var(--gs);backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);box-shadow:0 -.5px 0 var(--hr);transform:translateY(130%);transition:transform .42s var(--soft-spring)}
+#bar.o{transform:none}
+#bar>div{max-width:720px;margin:0 auto}
+#bar .row{display:flex;align-items:center;gap:10px}
+#bar .seg{position:relative;display:flex;background:var(--fl);border-radius:13px;padding:3px;flex:1;min-width:0}
+#bar .seg i{position:absolute;top:3px;bottom:3px;inset-inline-start:0;width:0;border-radius:10px;background:var(--c);box-shadow:0 2px 8px rgba(0,0,0,.12);transition:transform .4s var(--soft-spring),width .4s var(--soft-spring)}
+#bar .seg button{position:relative;z-index:1;flex:1;padding:8px 4px;border-radius:10px;font-size:12.5px;font-weight:700;color:var(--s2);transition:color .25s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bar .seg button.on{color:var(--t)}
+#imp{flex:none;padding:12px 18px;border-radius:15px;background:var(--a);color:#fff;font-size:15px;font-weight:800;letter-spacing:-.01em;box-shadow:0 6px 18px color-mix(in srgb,var(--a) 30%,transparent);transition:transform .25s var(--spring),opacity .2s}
+#imp:active{transform:scale(.95)}
+#imp[disabled]{opacity:.5;cursor:default}#imp[disabled]:active{transform:none}
+#barn{font-size:11.5px;font-weight:600;color:var(--s);margin:0 4px 9px;text-align:center;line-height:1.35}
+
+/* toast */
+#toast{position:fixed;inset-inline:0;inset-block-end:0;z-index:40;display:flex;justify-content:center;padding:0 16px calc(20px + env(safe-area-inset-bottom));pointer-events:none}
+#toast span{max-width:100%;padding:11px 17px;border-radius:15px;background:var(--t);color:var(--bg);font-size:14px;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.25);opacity:0;transform:translateY(14px) scale(.96);transition:opacity .25s,transform .35s var(--spring)}
+#toast.o span{opacity:1;transform:none}
+#toast.bad span{background:var(--r);color:#fff}
+</style>
+</head>
+<body>
+<div id="scroll">
+  <div id="top"><div id="wrap">
+    <header>
+      <h1><span id="ttl">Shelf</span><b id="cnt"></b></h1>
+      <button class="rb" id="bl" title="Language">עב</button>
+      <button class="rb" id="brf" title="Refresh">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg>
+      </button>
+      <button class="rb" id="bfo" title="Folders">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h3.6a2 2 0 0 1 1.4.6L11.4 7H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+      </button>
+    </header>
+    <div id="find">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
+      <input id="q" type="search" autocomplete="off" spellcheck="false">
+      <button id="clr" hidden><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div id="fold" hidden></div>
+  </div></div>
+  <div id="body"><div id="grid"></div><div id="state"></div></div>
+</div>
+
+<div id="bar"><div id="wrapbar">
+  <p id="barn"></p>
+  <div class="row">
+  <div class="seg" id="seg"><i></i><button data-v="project"></button><button data-v="place"></button></div>
+  <button id="imp"></button>
+  </div>
+</div></div>
+
+<div id="sheet" hidden><div>
+  <h2 id="sh2"></h2><p class="why" id="shp"></p>
+  <div id="flist"></div>
+  <button class="wide pri" id="addf"></button>
+  <button class="wide" id="shut"></button>
+</div></div>
+
+<div id="toast"><span></span></div>
+
+<script>
+'use strict';
+/* ---------- words ---------- */
+const WORDS={
+ he:{dir:'rtl',name:'מדף',search:'חיפוש בבירולים',clips:n=>n===1?'קליפ אחד':n+' קליפים',
+  of:(n,m)=>n+' מתוך '+m, folders:'תיקיות הבירולים',
+  foldersWhy:'כל סרטון ותמונה בתיקיות האלה מופיעים ברשימה. התיקיות נשמרות, גם אחרי שסוגרים את אפטר אפקט.',
+  add:'הוספת תיקייה',close:'סגירה',remove:'הסרה',
+  empty:'אין עדיין תיקיית בירולים',emptyWhy:'תבחר את התיקייה שבה הבירולים שלך שמורים, והם יופיעו כאן. אפשר להוסיף כמה תיקיות שרוצים.',
+  pick:'בחירת תיקייה',
+  none:'לא נמצאו קליפים',noneWhy:'התיקייה קיימת אבל אין בה סרטונים או תמונות שאפשר לייבא.',
+  noHits:'אין התאמה',noHitsWhy:n=>'אף אחד מ-'+n+' הקליפים לא מתאים לחיפוש הזה.',
+  loading:'קורא את התיקיות…',hint:'תלחץ על הקליפים שאתה רוצה, ואז על ייבוא.',
+  project:'לפרויקט',place:'לטיימליין',placeAE:'לקומפוזיציה',
+  imp:n=>'ייבוא '+n,impOne:'ייבוא',
+  barn:{project:'הקליפים ייכנסו לפרויקט, בתוך תיקייה בשם Shelf.',place:'הקליפים ייכנסו לפרויקט וגם יונחו בטיימליין, במקום שהסמן נמצא בו.',placeAE:'הקליפים ייכנסו לפרויקט וגם יונחו בקומפוזיציה הפתוחה, במקום שהסמן נמצא בו.'},
+  working:'מייבא…',noHost:'אין חיבור לאפטר אפקט. תפתח את הפאנל מתוך האפליקציה.',
+  demo:'תצוגה לדוגמה — מריצים את זה מתוך אפטר אפקט או פרימייר כדי לראות את הבירולים שלך.',
+  done:s=>'יובאו '+s,failed:'הייבוא נכשל',gone:'התיקייה לא נמצאת יותר',all:'הכול'},
+ en:{dir:'ltr',name:'Shelf',search:'Search your b-roll',clips:n=>n===1?'1 clip':n+' clips',
+  of:(n,m)=>n+' of '+m, folders:'B-roll folders',
+  foldersWhy:'Every video and image in these folders shows up in the list. They are remembered, so they are still here next time you open After Effects.',
+  add:'Add a folder',close:'Close',remove:'Remove',
+  empty:'No b-roll folder yet',emptyWhy:'Point Shelf at the folder your b-roll lives in and it shows up here. You can add as many folders as you like.',
+  pick:'Choose a folder',
+  none:'No clips found',noneWhy:'The folder is there, but it holds no video or image Shelf can import.',
+  noHits:'Nothing matches',noHitsWhy:n=>'None of your '+n+' clips match that search.',
+  loading:'Reading your folders…',hint:'Tap the ones you want, then Import.',
+  project:'To project',place:'To timeline',placeAE:'To comp',
+  imp:n=>'Import '+n,impOne:'Import',
+  barn:{project:'Clips land in the project, inside a bin called Shelf.',place:'Clips land in the project and on the timeline, where the playhead is.',placeAE:'Clips land in the project and in the open comp, where the playhead is.'},
+  working:'Importing…',noHost:'No link to the Adobe app. Open the panel from inside it.',
+  demo:'Showing an example. Run this inside After Effects or Premiere to see your own b-roll.',
+  done:s=>'Imported '+s,failed:'The import failed',gone:'That folder is not there any more',all:'All'}};
+let LANG=localStorage.getItem('shelfLang')||((navigator.language||'').startsWith('he')?'he':'en');
+if(!WORDS[LANG])LANG='en';
+const t=(k,...a)=>{const v=WORDS[LANG][k];return typeof v==='function'?v(...a):v};
+
+/* ---------- the Adobe side ---------- */
+const CEP=!!(window.__adobe_cep__);
+let HOST='';
+function es(script){return new Promise(r=>{if(!CEP)return r(null);try{window.__adobe_cep__.evalScript(script,v=>r(v))}catch(e){r(null)}})}
+function esc(p){return String(p).replace(/\\/g,'\\\\').replace(/"/g,'\\"')}
+async function host(){
+  if(!CEP)return'';
+  try{HOST=JSON.parse(window.__adobe_cep__.getHostEnvironment()).appName||''}catch(e){}
+  const root=(window.__adobe_cep__.getSystemPath?window.__adobe_cep__.getSystemPath('extension'):'')||'';
+  if(root)await es('$.evalFile("'+esc(root+'/host/shelf.jsx')+'")');
+  return HOST;
+}
+/* Node is how we read the disk. CEP's own fs is the fallback when --enable-nodejs did not take. */
+let FS=null,PATH=null;
+try{FS=require('fs');PATH=require('path')}catch(e){}
+const CFS=(window.cep&&window.cep.fs)||null;
+const canRead=()=>!!(FS||CFS);
+
+function readDir(dir){
+  if(FS){try{return FS.readdirSync(dir,{withFileTypes:true}).map(d=>({name:d.name,dir:d.isDirectory()}))}catch(e){return null}}
+  if(CFS){const r=CFS.readdir(dir);if(r.err)return null;
+    return r.data.map(n=>{const s=CFS.stat(dir+'/'+n);return{name:n,dir:!s.err&&s.data.isDirectory()}})}
+  return null;
+}
+function stat(p){
+  if(FS){try{const s=FS.statSync(p);return{size:s.size,time:s.mtimeMs}}catch(e){return null}}
+  if(CFS){const s=CFS.stat(p);return s.err?null:{size:s.data.size,time:(s.data.mtime||0)*1000}}
+  return null;
+}
+function fileUrl(p){return 'file:///'+String(p).replace(/\\/g,'/').replace(/^\/+/,'').replace(/[#?]/g,encodeURIComponent)}
+
+/* ---------- the library ---------- */
+const VID='mp4 mov m4v avi mkv webm mxf mpg mpeg wmv mts m2ts prores'.split(' ');
+const IMG='png jpg jpeg webp gif bmp tif tiff heic avif'.split(' ');
+const SKIP=new Set(['node_modules','.git','proxies','previews','adobe premiere pro auto-save','after effects auto-save']);
+const ext=n=>{const i=n.lastIndexOf('.');return i<0?'':n.slice(i+1).toLowerCase()};
+
+let FOLDERS=[],LIB=[],SEL=new Set(),FILTER='',PICK='',MODE='project',LOADING=false,DEMO=false;
+try{FOLDERS=JSON.parse(localStorage.getItem('shelfFolders')||'[]')}catch(e){}
+MODE=localStorage.getItem('shelfMode')||'project';
+const saveF=()=>localStorage.setItem('shelfFolders',JSON.stringify(FOLDERS));
+
+function scan(dir,root,out,depth){
+  if(depth>4||out.length>4000)return;
+  const list=readDir(dir);
+  if(!list)return;
+  for(const e of list){
+    if(e.name.startsWith('.')||e.name.startsWith('~'))continue;
+    const p=dir+'/'+e.name;
+    if(e.dir){ if(!SKIP.has(e.name.toLowerCase()))scan(p,root,out,depth+1); continue }
+    const x=ext(e.name);
+    const kind=VID.includes(x)?'video':IMG.includes(x)?'image':'';
+    if(!kind)continue;
+    const s=stat(p)||{size:0,time:0};
+    if(kind==='image'&&s.size<9000)continue;      // sidecar thumbnails, not b-roll
+    out.push({path:p,name:e.name,kind:kind,ext:x,size:s.size,time:s.time,root:root});
+  }
+}
+
+function load(){
+  SEL.clear();
+  if(!FOLDERS.length){LIB=[];DEMO=!CEP;if(DEMO)LIB=demoLib();paint();return}
+  if(!canRead()){LIB=[];paint();return}
+  LOADING=true;paint();
+  setTimeout(()=>{
+    const out=[],gone=[];
+    for(const f of FOLDERS){
+      const before=out.length;
+      scan(f.path,f.path,out,0);
+      if(out.length===before&&readDir(f.path)===null)gone.push(f.name);
+    }
+    out.sort((a,b)=>b.time-a.time||a.name.localeCompare(b.name));
+    LIB=out;LOADING=false;DEMO=false;paint();
+    if(gone.length)toast(t('gone')+' · '+gone.join(', '),true);
+  },16);
+}
+
+/* A believable library when the panel is opened outside Adobe, so the list is never a blank box. */
+function demoLib(){
+  const names=['city_sunset_4k.mov','street_crowd_02.mp4','coffee_pour_slowmo.mov','desk_typing_closeup.mp4',
+   'drone_coastline.mp4','neon_signs_night.mov','rain_window_loop.mp4','forest_light_rays.mov',
+   'subway_doors.mp4','hands_notebook.mov','skyline_timelapse.mp4','texture_paper_grain.png',
+   'studio_bts_01.mov','bike_wheels_pan.mp4','market_fruit_stand.mov','gradient_wash.png'];
+  const hue=[18,210,32,268,196,316,222,96,8,340,204,44,160,286,24,180];
+  return names.map((n,i)=>({path:'/demo/'+n,name:n,kind:ext(n)==='png'?'image':'video',ext:ext(n),
+    size:4e7,time:Date.now()-i*36e5,root:'/demo',demo:'hsl('+hue[i]+' 26% 42%)',
+    dur:[6,12,4,9,21,7,15,11,5,8,30,0,17,6,13,0][i]}));
+}
+
+/* ---------- paint ---------- */
+const $=s=>document.querySelector(s);
+const el=h=>{const d=document.createElement('div');d.innerHTML=h.trim();return d.firstElementChild};
+const sec=s=>{if(!s)return'';const m=Math.floor(s/60),x=Math.round(s%60);return m+':'+String(x).padStart(2,'0')};
+const icon={video:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5.5" width="13" height="13" rx="3"/><path d="m15.5 11 5-3v8l-5-3z"/></svg>',
+ image:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="3"/><circle cx="8.5" cy="10" r="1.6"/><path d="m4 17 4.6-4.3a2 2 0 0 1 2.7 0L20 20"/></svg>',
+ check:'<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4.5 4.5L19 7"/></svg>',
+ find:'<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>',
+ shelf:'<svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="2.2"/><rect x="3" y="14" width="18" height="6" rx="2.2"/><path d="M8 11v3M16 11v3"/></svg>'};
+
+function shown(){
+  let v=LIB;
+  if(PICK)v=v.filter(c=>c.root===PICK);
+  const q=FILTER.trim().toLowerCase();
+  if(q){const parts=q.split(/\s+/);v=v.filter(c=>{const h=(c.name+' '+c.path).toLowerCase();return parts.every(p=>h.includes(p))})}
+  return v;
+}
+
+const seen=new WeakMap();
+const watch=new IntersectionObserver(es=>{
+  for(const e of es){
+    if(!e.isIntersecting)continue;
+    const box=e.target,clip=seen.get(box);
+    if(!clip||box.dataset.on)continue;
+    box.dataset.on='1';
+    watch.unobserve(box);
+    thumb(box,clip);
+  }
+},{rootMargin:'300px'});
+
+/* Replacing the thumbnail must not throw away the selection tick that lives in the same box. */
+function keep(box){const ck=box.querySelector('.ck');box.innerHTML='';if(ck)box.appendChild(ck)}
+
+function thumb(box,c){
+  if(c.demo){
+    box.style.background='linear-gradient(145deg,'+c.demo+',color-mix(in srgb,'+c.demo+' 45%,#111))';
+    keep(box);box.prepend(el('<span style="opacity:.5;color:#fff">'+icon[c.kind]+'</span>'));
+    if(c.dur)box.appendChild(el('<span class="dur">'+sec(c.dur)+'</span>'));
+    return;
+  }
+  const url=fileUrl(c.path);
+  if(c.kind==='image'){
+    const img=new Image();
+    img.onload=()=>{keep(box);box.prepend(img);box.appendChild(el('<span class="tag">'+c.ext+'</span>'))};
+    img.onerror=()=>{};
+    img.src=url;
+    return;
+  }
+  /* A media fragment gives a real frame with no canvas, so nothing can taint and nothing decodes
+     a whole file: the browser fetches just enough to show one second in. */
+  const v=document.createElement('video');
+  v.muted=true;v.preload='metadata';v.playsInline=true;
+  v.onloadeddata=()=>{keep(box);box.prepend(v);
+    if(v.duration&&isFinite(v.duration))box.appendChild(el('<span class="dur">'+sec(v.duration)+'</span>'))};
+  v.onerror=()=>{box.appendChild(el('<span class="tag">'+c.ext+'</span>'))};
+  v.src=url+'#t=1';
+}
+
+function paint(){
+  const W=WORDS[LANG];
+  document.documentElement.lang=LANG;document.documentElement.dir=W.dir;
+  $('#ttl').textContent=t('name');
+  $('#q').placeholder=t('search');
+  $('#bl').textContent=LANG==='he'?'EN':'עב';
+  $('#sh2').textContent=t('folders');$('#shp').textContent=t('foldersWhy');
+  $('#addf').textContent=t('add');$('#shut').textContent=t('close');
+  const placeKey=HOST==='AEFT'?'placeAE':'place';
+  $('#seg').children[1].textContent=t('project');
+  $('#seg').children[2].textContent=t(placeKey);
+
+  const list=shown();
+  $('#cnt').textContent=LIB.length?(list.length===LIB.length?t('clips',LIB.length):t('of',list.length,LIB.length)):'';
+  $('#clr').hidden=!FILTER;
+  $('#find').hidden=!LIB.length&&!FILTER;
+  paintFolders();
+
+  const grid=$('#grid'),state=$('#state');
+  grid.innerHTML='';state.innerHTML='';
+  [...document.querySelectorAll('.note')].forEach(n=>n.remove());
+
+  if(LOADING){
+    for(let i=0;i<9;i++)grid.appendChild(el('<div class="skel"></div>'));
+    state.appendChild(el('<div class="state"><p>'+t('loading')+'</p></div>'));
+    paintBar();return;
+  }
+  if(!FOLDERS.length&&!DEMO){
+    state.appendChild(el('<div class="state"><div class="ico">'+icon.shelf+'</div><h2>'+t('empty')+
+      '</h2><p>'+t('emptyWhy')+'</p><button class="go" id="first">'+t('pick')+'</button></div>'));
+    $('#first').onclick=addFolder;paintBar();return;
+  }
+  if(!list.length){
+    const no=!LIB.length;
+    state.appendChild(el('<div class="state"><div class="ico">'+(no?icon.shelf:icon.find)+'</div><h2>'+
+      (no?t('none'):t('noHits'))+'</h2><p>'+(no?t('noneWhy'):t('noHitsWhy',LIB.length))+'</p></div>'));
+    paintBar();return;
+  }
+  if(DEMO)grid.parentNode.insertBefore(el('<p class="note">'+t('demo')+'</p>'),grid);
+  else if(!localStorage.getItem('shelfTapped'))grid.parentNode.insertBefore(el('<p class="note">'+t('hint')+'</p>'),grid);
+  const frag=document.createDocumentFragment();
+  for(const c of list){
+    const b=el('<button class="tile'+(SEL.has(c.path)?' sel':'')+'"><span class="th">'+icon[c.kind]+
+      '<span class="ck"><i>'+icon.check+'</i></span></span><span class="tn"></span></button>');
+    b.querySelector('.tn').textContent=c.name.replace(/\.[^.]+$/,'');
+    b.title=c.path;
+    b.onclick=()=>{localStorage.setItem('shelfTapped','1');
+      SEL.has(c.path)?SEL.delete(c.path):SEL.add(c.path);b.classList.toggle('sel');paintBar()};
+    const box=b.querySelector('.th');
+    seen.set(box,c);watch.observe(box);
+    frag.appendChild(b);
+  }
+  grid.appendChild(frag);
+  paintBar();
+}
+
+function paintFolders(){
+  const row=$('#fold');
+  row.hidden=FOLDERS.length<2;
+  if(row.hidden){row.innerHTML='';return}
+  row.innerHTML='';
+  const mk=(label,val)=>{const c=el('<button class="chip'+(PICK===val?' on':'')+'"></button>');
+    c.textContent=label;c.onclick=()=>{PICK=val;paint()};return c};
+  row.appendChild(mk(t('all'),''));
+  for(const f of FOLDERS)row.appendChild(mk(f.name,f.path));
+}
+
+function paintBar(){
+  const n=SEL.size,bar=$('#bar');
+  bar.classList.toggle('o',n>0);
+  const imp=$('#imp');
+  imp.textContent=n>1?t('imp',n):t('impOne');
+  imp.disabled=!n;
+  const seg=$('#seg'),bs=[...seg.children].filter(x=>x.tagName==='BUTTON');
+  bs.forEach(b=>b.classList.toggle('on',b.dataset.v===MODE));
+  const on=bs.find(b=>b.dataset.v===MODE)||bs[0];
+  const i=seg.querySelector('i');
+  i.style.width=on.offsetWidth+'px';
+  const rtl=WORDS[LANG].dir==='rtl';
+  // inset-inline-start is the right edge in Hebrew, but offsetLeft is always measured from the left.
+  const d=rtl?(seg.clientWidth-on.offsetLeft-on.offsetWidth-3):(on.offsetLeft-3);
+  i.style.transform='translateX('+(rtl?-d:d)+'px)';
+  $('#barn').textContent=WORDS[LANG].barn[MODE==='place'&&HOST==='AEFT'?'placeAE':MODE];
+}
+
+let tid=0;
+function toast(msg,bad){
+  const b=$('#toast');b.classList.toggle('bad',!!bad);
+  b.firstElementChild.textContent=msg;b.classList.add('o');
+  clearTimeout(tid);tid=setTimeout(()=>b.classList.remove('o'),bad?4200:2600);
+}
+
+/* ---------- doing things ---------- */
+function addFolder(){
+  if(!CFS||!CFS.showOpenDialogEx){toast(t('noHost'),true);return}
+  let r;
+  try{r=CFS.showOpenDialogEx(false,true,t('pick'))}catch(e){toast(t('noHost'),true);return}
+  const p=r&&r.data&&r.data[0];
+  if(!p)return;
+  const path=String(p).replace(/\\/g,'/').replace(/\/+$/,'');
+  if(FOLDERS.some(f=>f.path===path))return;
+  FOLDERS.push({path:path,name:path.split('/').filter(Boolean).pop()||path});
+  saveF();PICK='';load();paintSheet();
+}
+
+function paintSheet(){
+  const box=$('#flist');box.innerHTML='';
+  for(const f of FOLDERS){
+    const r=el('<div class="frow"><span class="fi"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h3.6a2 2 0 0 1 1.4.6L11.4 7H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span>'+
+      '<span class="fc"><span class="fn"></span><span class="fp"></span></span>'+
+      '<button class="fx" title="'+t('remove')+'"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>');
+    r.querySelector('.fn').textContent=f.name;
+    r.querySelector('.fp').textContent=f.path;
+    r.querySelector('.fx').onclick=()=>{FOLDERS=FOLDERS.filter(x=>x.path!==f.path);saveF();
+      if(PICK===f.path)PICK='';load();paintSheet()};
+    box.appendChild(r);
+  }
+}
+function sheet(open){
+  const s=$('#sheet');
+  if(open){paintSheet();s.hidden=false;requestAnimationFrame(()=>s.classList.add('o'))}
+  else{s.classList.remove('o');setTimeout(()=>s.hidden=true,320)}
+}
+
+async function doImport(){
+  const paths=[...SEL];
+  if(!paths.length)return;
+  if(!CEP){toast(t('noHost'),true);return}
+  const imp=$('#imp');imp.disabled=true;
+  toast(t('working'));
+  const req=JSON.stringify({paths:paths.map(p=>p.replace(/\//g,HOST==='PPRO'?'\\':'/')),place:MODE==='place',bin:'Shelf'});
+  const raw=await es('Shelf.importFiles('+JSON.stringify(req)+')');
+  let r=null;try{r=JSON.parse(raw)}catch(e){}
+  if(r&&r.ok){SEL.clear();paint();toast(t('done',r.v))}
+  else{imp.disabled=false;toast(t('failed')+((r&&r.v)?' · '+r.v:(raw?' · '+String(raw).slice(0,90):'')),true)}
+}
+
+/* ---------- wiring ---------- */
+$('#q').oninput=e=>{FILTER=e.target.value;paint()};
+$('#clr').onclick=()=>{FILTER='';$('#q').value='';paint()};
+$('#bfo').onclick=()=>sheet(true);
+$('#shut').onclick=()=>sheet(false);
+$('#addf').onclick=addFolder;
+$('#sheet').onclick=e=>{if(e.target.id==='sheet')sheet(false)};
+$('#brf').onclick=e=>{const b=e.currentTarget;b.classList.add('on');setTimeout(()=>b.classList.remove('on'),420);load()};
+$('#bl').onclick=()=>{LANG=LANG==='he'?'en':'he';localStorage.setItem('shelfLang',LANG);paint()};
+$('#imp').onclick=doImport;
+[...$('#seg').children].forEach(b=>{if(b.tagName==='BUTTON')b.onclick=()=>{MODE=b.dataset.v;
+  localStorage.setItem('shelfMode',MODE);paintBar();toast(WORDS[LANG].barn[MODE==='place'&&HOST==='AEFT'?'placeAE':MODE])}});
+addEventListener('resize',paintBar);
+addEventListener('keydown',e=>{
+  if(e.key==='Escape'){if(!$('#sheet').hidden)sheet(false);else if(SEL.size){SEL.clear();paint()}}
+  if((e.ctrlKey||e.metaKey)&&e.key==='a'){e.preventDefault();shown().forEach(c=>SEL.add(c.path));paint()}
+  if(e.key==='Enter'&&SEL.size)doImport();
+});
+
+(async()=>{ await host(); paint(); load(); })();
+</script>
+</body>
+</html>

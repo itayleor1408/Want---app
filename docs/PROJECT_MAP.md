@@ -109,3 +109,25 @@ Nothing needs a Spotify account: volume is WASAPI, transport and the track name 
 session aimed at Spotify. `spotify.py` is only the fallback for music playing on another device
 (Premium-only, Spotify's rule). The server binds to `127.0.0.1`, refuses any web-page `Origin`, and
 never sends the stored refresh token to the panel.
+
+## Shelf (`shelf/`): your b-roll, listed inside the Adobe app
+
+```mermaid
+flowchart LR
+  P["index.html<br/>panel: list, search, select"] -->|node fs| D[("b-roll folders<br/>remembered in localStorage")]
+  P -->|evalScript| J["host/shelf.jsx"]
+  J -->|AE| AE["project + comp at the playhead"]
+  J -->|PPRO| PR["project bin + sequence"]
+```
+
+One file, no agent, nothing in the background: the panel reads the folders itself with Node's `fs`
+and calls `Shelf.importFiles` over CEP's `evalScript`. Thumbnails are the real frame, pulled with a
+`#t=1` media fragment on a `<video>` rather than a canvas, so nothing is decoded whole and no canvas
+can be tainted by a `file://` source. Tiles load through an `IntersectionObserver`, so a folder of a
+thousand clips costs three screens of decoding.
+
+`host/shelf.jsx` is one script for both hosts. After Effects imports, reuses a clip already in the
+project instead of importing it twice, and adds the layer at `comp.time` inside one undo group;
+Premiere imports into a bin and overwrites onto the top video track at the playhead. After Effects
+accepts no drag out of a panel at all — Adobe never built that API — so clicking is the way in.
+

@@ -1,0 +1,56 @@
+# Shelf
+
+Your b-roll, listed inside After Effects and Premiere, two taps from being in the project.
+
+Point it at the folders your footage lives in. It reads them, shows every clip with a real
+frame as its thumbnail, and imports the ones you pick — into the project, and into the open
+comp or sequence at the playhead if you ask for that.
+
+## Install
+
+Right-click Start → Terminal, paste, Enter:
+
+```powershell
+irm https://raw.githubusercontent.com/itayleor1408/Want---app/refs/heads/claude/kind-mendel-qdnrkx/shelf/install.ps1 | iex
+```
+
+Then restart After Effects or Premiere and open **Window → Extensions → Shelf**.
+Running it again updates Shelf and keeps your folders.
+
+Nothing runs in the background: it is only a panel. No Python, no agent, no account.
+
+## Using it
+
+| | |
+|---|---|
+| **Folder button** | add a b-roll folder, or remove one. Folders are remembered. |
+| **Tap a clip** | selects it. Tap more for more. |
+| **To project / To comp** | where the import lands. "To project" only puts it in the project, inside a bin called `Shelf`. "To comp" (After Effects) or "To timeline" (Premiere) also drops it where the playhead is. |
+| **Import** | brings in everything selected, as one undo step. |
+| **Search** | matches the file name and the path, word by word: `drone coast` finds `drone_coastline.mp4`. |
+| `Ctrl`+`A` | select everything shown. `Esc` clears. `Enter` imports. |
+
+A clip already in the project is reused rather than imported twice.
+
+## What it looks at
+
+Sub-folders too, four levels deep. Video: `mp4 mov m4v avi mkv webm mxf mpg mpeg wmv mts m2ts`.
+Images: `png jpg jpeg webp gif bmp tif tiff heic avif`. It skips hidden files, Adobe's auto-save
+and preview folders, and images under 9 KB, which are almost always sidecar thumbnails.
+
+## Why clicking and not dragging
+
+After Effects accepts no drag out of a CEP panel — Adobe never built that API, and no panel in
+the store does it either. So Shelf imports on a click and places at the playhead, which lands in
+the same place a drag would have, with one fewer thing to aim at.
+
+## If something is off
+
+**Not in the Window → Extensions menu.** Restart the Adobe app after installing. If it is still
+missing, the unsigned-panel switch did not take: run the installer again and watch step 3.
+
+**The list is empty but the folder has clips in it.** The panel needs Node to read the disk.
+Check that `CSXS/manifest.xml` still carries `--enable-nodejs`; reinstalling restores it.
+
+**Thumbnails stay as grey icons.** The frame is read straight off disk, and some codecs
+(ProRes, most MXF) have no decoder in the panel's browser. The clip still imports normally.
