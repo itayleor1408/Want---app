@@ -176,7 +176,7 @@ const HE={
  needId:'הדבק קודם מזהה אפליקציה',connected:'מחובר',thisPC:'דרך המחשב הזה',otherDev:'דרך מכשיר אחר',
  lang:'שפה',theme:'ערכה',auto:'אוטומטי',dark:'כהה',light:'בהיר',
  demo:'הדגמה — שום דבר לא משתנה באמת',
- notRunning:'Hush לא פועל',startIt:'להפעיל את Hush',
+ notRunning:'Hush לא פועל',starting:'מפעיל…',noPython:'לא נמצא פייתון. הרץ את ההתקנה שוב.',startFailed:'הוא הופעל אבל לא ענה. פתח חלון פקודה והרץ את השורה למטה כדי לראות את השגיאה.',startIt:'להפעיל את Hush',
  downMsg:'הפעל אותו כדי שיקשיב לפרמייר ולאפטר אפקטס.',
  downManual:'או ידנית:',
  sec:'שנ׳'
@@ -215,7 +215,7 @@ const EN={
  needId:'Paste a client ID first',connected:'Connected',thisPC:'through this PC',otherDev:'through another device',
  lang:'Language',theme:'Theme',auto:'Auto',dark:'Dark',light:'Light',
  demo:'Demo — nothing is really changed',
- notRunning:"Hush isn't running",startIt:'Start Hush',
+ notRunning:"Hush isn't running",starting:'Starting…',noPython:'Python was not found. Run the installer again.',startFailed:'It started but never answered. Run the line below in a terminal to see the error.',startIt:'Start Hush',
  downMsg:'Start it so it can listen to Premiere and After Effects.',
  downManual:'Or by hand:',
  sec:'s'
@@ -517,16 +517,26 @@ function openUrl(url){
   try{ if(window.cep&&window.cep.util){window.cep.util.openURLInDefaultBrowser(url);return;} }catch(e){}
   window.open(url,'_blank');
 }
-function startAgent(){
-  try{
-    const cp=require('child_process'),path=require('path');
-    const root=cep().getSystemPath('extension');
-    const script=path.join(root,'agent','agent.py');
-    const run=(exe)=>cp.spawn(exe,[script],{detached:true,stdio:'ignore',windowsHide:true}).unref();
-    try{ run('pythonw'); }catch(e){ run('python'); }
-    return true;
-  }catch(e){ return false; }
+function startAgent(done){
+  let cp,path,root;
+  try{ cp=require('child_process'); path=require('path'); root=cep().getSystemPath('extension'); }
+  catch(e){ done('node'); return; }
+  const dir=path.join(root,'agent'), script=path.join(dir,'agent.py');
+  const tries=[['pythonw',[script]],['py',['-3',script]],['python',[script]]];
+  let i=0;
+  (function go(){
+    if(i>=tries.length){ done('python'); return; }
+    const [exe,args]=tries[i++];
+    let settled=false;
+    try{
+      const ch=cp.spawn(exe,args,{detached:true,stdio:'ignore',windowsHide:true,cwd:dir});
+      ch.on('error',()=>{ if(!settled){ settled=true; go(); } });   // this is the async part
+      setTimeout(()=>{ if(!settled){ settled=true; done(null); } },800);
+      ch.unref();
+    }catch(e){ go(); }
+  })();
 }
+
 function showDown(){
   const d=$('#down');
   if(d.classList.contains('on')) return;
@@ -537,8 +547,17 @@ function showDown(){
   const btn=$('#dbtn');
   btn.textContent=t('startIt');
   btn.hidden=!canStart;
-  btn.onclick=()=>{ if(startAgent()){ btn.disabled=true; setTimeout(()=>{btn.disabled=false;},4000); } };
-  $('#dcode').textContent=(canStart?t('downManual')+' ':'')+'Start Hush.bat';
+  btn.onclick=()=>{
+    btn.disabled=true; btn.textContent=t('starting');
+    startAgent(err=>{
+      if(err){ btn.disabled=false; btn.textContent=t('startIt'); $('#dmsg').textContent=t('noPython'); return; }
+      // it was launched: if the panel still cannot reach it in a few seconds, say so plainly
+      setTimeout(()=>{
+        if(!live){ btn.disabled=false; btn.textContent=t('startIt'); $('#dmsg').textContent=t('startFailed'); }
+      },6000);
+    });
+  };
+  $('#dcode').textContent='%APPDATA%\\Adobe\\CEP\\extensions\\com.itayleor.hush\\Start Hush.bat';
 }
 
 $('#scroll').addEventListener('scroll',()=>{
