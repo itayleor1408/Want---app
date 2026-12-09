@@ -64,6 +64,10 @@ every CEP panel shares at `%LOCALAPPDATA%\Temp\cep_cache`. It shows you what it 
 file it came from before it adds anything. Only if it finds nothing does it ask you to pick a
 file yourself.
 
+If the search comes back with nothing, it does not just say so: it shows you every data file it
+opened, with its folder, and you tap one to try it. The file picker is the last resort, not the
+first ask.
+
 It assumes nothing about that file's shape, because its shape is whoever wrote it: it walks the
 data for anything that pairs a name with paths to media, reads an object keyed by group name the
 same as a list of named groups, and when the file is not JSON at all — a database, a log — it

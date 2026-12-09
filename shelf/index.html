@@ -48,7 +48,7 @@ h1 b{font-size:13px;font-weight:700;color:var(--s);letter-spacing:0;white-space:
 .tile:active{transform:scale(.94)}
 .th{position:relative;aspect-ratio:1;border-radius:16px;overflow:hidden;background:var(--tile);box-shadow:0 0 0 .5px var(--hr);display:grid;place-items:center;color:var(--s)}
 .th img,.th video{width:100%;height:100%;object-fit:cover;display:block;background:var(--tile)}
-.tn{margin:6px 3px 0;font-size:11.5px;font-weight:700;line-height:1.25;color:var(--s2);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tn{margin:6px 3px 0;font-size:11.5px;font-weight:700;line-height:1.25;color:var(--s2);unicode-bidi:plaintext;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .dur{position:absolute;inset-block-end:5px;inset-inline-end:5px;padding:2px 5px;border-radius:6px;background:rgba(0,0,0,.6);color:#fff;font-size:10.5px;font-weight:800;letter-spacing:-.01em;font-variant-numeric:tabular-nums;direction:ltr}
 .tag{position:absolute;inset-block-start:5px;inset-inline-start:5px;padding:2px 5px;border-radius:6px;background:rgba(0,0,0,.52);color:#fff;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.03em;direction:ltr}
 .ck{position:absolute;inset:0;border-radius:inherit;background:color-mix(in srgb,var(--a) 34%,transparent);box-shadow:inset 0 0 0 3px var(--a);opacity:0;transition:opacity .2s}
@@ -78,9 +78,11 @@ h1 b{font-size:13px;font-weight:700;color:var(--s);letter-spacing:0;white-space:
 .frow .fi,.crow .fi{width:34px;height:34px;border-radius:11px;background:var(--fl);display:grid;place-items:center;color:var(--s);flex:none}
 .frow .fc,.crow .fc{flex:1;min-width:0;display:block}
 .frow .fn,.frow .fp,.crow .fn,.crow .fp{display:block}
-.frow .fn{font-size:14.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.frow .fn{font-size:14.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext}
 .frow .fp{font-size:11.5px;font-weight:600;color:var(--s);white-space:normal;direction:ltr;text-align:start;margin-top:1px;overflow-wrap:anywhere}
 :root[dir=rtl] .frow .fp{text-align:end}
+.frow .fn,.tn,.pvn{text-align:left}
+:root[dir=rtl] .frow .fn,:root[dir=rtl] .tn,:root[dir=rtl] .pvn{text-align:right}
 .crow .fp{direction:inherit}
 .frow .fx{width:30px;height:30px;border-radius:50%;background:var(--fl);display:grid;place-items:center;color:var(--s);flex:none}
 .two{display:flex;gap:9px}
@@ -136,6 +138,8 @@ h1 b.hot{color:var(--a)}
 #pick h2{font-size:18px;font-weight:800;letter-spacing:-.02em;margin:0 0 3px}
 .crow{display:flex;align-items:center;gap:11px;padding:11px 0;border-block-start:1px solid var(--hr);width:100%;text-align:start;transition:opacity .2s}
 .crow:active{opacity:.55}
+.frow.tapme{cursor:pointer;transition:opacity .2s}
+.frow.tapme:active{opacity:.55}
 .newc{display:flex;gap:8px;margin-top:14px}
 .newc input{flex:1;min-width:0;background:var(--fl);border:0;outline:0;border-radius:14px;padding:0 14px;height:44px;font:700 15px/1 inherit;color:var(--t)}
 .newc input::placeholder{color:var(--s);font-weight:600}
@@ -148,7 +152,7 @@ h1 b.hot{color:var(--a)}
 .pvtop{display:flex;align-items:flex-start;gap:10px;margin-bottom:11px}
 .pvtop .pvc{flex:1;min-width:0}
 .pvi{flex:none;font-size:11.5px;font-weight:800;color:var(--s);background:var(--fl);padding:6px 9px;border-radius:11px;direction:ltr;font-variant-numeric:tabular-nums}
-.pvn{font-size:16px;font-weight:800;letter-spacing:-.02em;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pvn{font-size:16px;font-weight:800;letter-spacing:-.02em;unicode-bidi:plaintext;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .pvsub{display:flex;align-items:center;gap:8px;margin:0 0 10px}
 .pvp{flex:1;min-width:0;display:flex;align-items:center;gap:6px;padding:6px 9px;border-radius:11px;background:var(--fl);color:var(--s2);transition:background .2s,color .2s}
 .pvp:hover{background:var(--fl2);color:var(--t)}
@@ -259,8 +263,9 @@ h1 b.hot{color:var(--a)}
 </div>
 
 <div id="det" hidden><div>
-  <h2 id="dt2"></h2>
+  <h2 id="dt2"></h2><p class="why" id="dtp"></p>
   <div id="dlist"></div>
+  <button class="wide pri" id="dtgo" hidden></button>
   <button class="wide" id="dtx"></button>
 </div></div>
 
@@ -306,7 +311,10 @@ const WORDS={
   noComp:'אין קומפוזיציה פתוחה',
   nMissing:n=>n+' לא נמצאו בדיסק',nothingDone:'לא נכנס כלום',
   nTrouble:n=>n===1?'קליף אחד לא נכנס':n+' לא נכנסו',tapWhy:'פרטים',
-  whatHappened:'מה קרה בייבוא',gone:'הקובץ לא נמצא בדיסק',hostSaid:'אפטר אפקט החזיר:',
+  whatHappened:'מה קרה בייבוא',
+  candTitle:'הקבצים שבדקתי',
+  candWhy:'אלה קובצי הנתונים של התוספים שמותקנים אצלך. לא זיהיתי באף אחד מהם קבוצות עם נתיבים לקליפים — תלחץ על אחד כדי לנסות אותו בכל זאת.',
+  candPick:'בחירת קובץ אחר מהמחשב',candNone:'לא מצאתי אף קובץ נתונים של תוסף',gone:'הקובץ לא נמצא בדיסק',hostSaid:'אפטר אפקט החזיר:',
   demo:'תצוגה לדוגמה — מריצים את זה מתוך אפטר אפקט או פרימייר כדי לראות את הבירולים שלך.',
   failed:'הייבוא נכשל',goneFolder:'התיקייה לא נמצאת יותר',all:'הכול'},
  en:{dir:'ltr',name:'Shelf',search:'Search your b-roll',clips:n=>n===1?'1 clip':n+' clips',
@@ -345,7 +353,10 @@ const WORDS={
   noComp:'no comp open',
   nMissing:n=>n+' not found on disk',nothingDone:'Nothing went in',
   nTrouble:n=>n===1?'1 clip did not go in':n+' did not go in',tapWhy:'details',
-  whatHappened:'What happened',gone:'Not on disk any more',hostSaid:'The app said:',
+  whatHappened:'What happened',
+  candTitle:'The files I looked at',
+  candWhy:'These are the data files of the panels you have installed. None of them held groups with paths to clips - tap one to try it anyway.',
+  candPick:'Pick a different file',candNone:'No panel data file found at all',gone:'Not on disk any more',hostSaid:'The app said:',
   demo:'Showing an example. Run this inside After Effects or Premiere to see your own b-roll.',
   failed:'The import failed',goneFolder:'That folder is not there any more',all:'All'}};
 let LANG=localStorage.getItem('shelfLang')||((navigator.language||'').startsWith('he')?'he':'en');
@@ -939,6 +950,27 @@ function take(groups){
   toast(t('impDone',groups.length,clips));
 }
 
+function tryStore(file){
+  let raw='';
+  try{
+    if(FS)raw=FS.readFileSync(file,'latin1');
+    else{const x=CFS.readFile(file);if(x.err)throw 0;raw=x.data}
+  }catch(e){toast(t('impRead'),true);return}
+  let groups=[];
+  try{groups=parseGroups(raw)}catch(e){}
+  if(!groups.length){toast(t('impNone')+' · '+t('impNoneWhy'),true);return}
+  const clips=groups.reduce((n,g)=>n+g.paths.length,0);
+  if(confirm(t('impFound',groups.length,clips,file)))take(groups);
+}
+
+function pickStore(){
+  if(!CFS||!CFS.showOpenDialogEx){toast(t('noHost'),true);return}
+  let r;
+  try{r=CFS.showOpenDialogEx(false,false,t('impPick'))}catch(e){toast(t('noHost'),true);return}
+  const file=r&&r.data&&r.data[0];
+  if(file)tryStore(String(file).replace(/\\/g,'/'));
+}
+
 function importGroups(){
   if(FS){
     toast(t('impLook'));
@@ -947,33 +979,20 @@ function importGroups(){
       if(confirm(t('impFound',hit.groups.length,hit.clips,hit.file)))take(hit.groups);
       return;
     }
-    toast(t('impNothing'),true);
+    const seen=candidates();
+    if(seen.length){
+      listSheet(t('candTitle'),t('candWhy'),seen.slice(0,40).map(c=>({
+        name:c.path.replace(/^.*[\/\\]/,''),
+        sub:c.path.replace(/\/[^\/]*$/,''),ltr:true,
+        onTap:()=>tryStore(c.path)
+      })),{label:t('candPick'),run:pickStore});
+      return;
+    }
+    toast(t('candNone'),true);
   }
-  if(!CFS||!CFS.showOpenDialogEx){toast(t('noHost'),true);return}
-  let r;
-  try{r=CFS.showOpenDialogEx(false,false,t('impPick'))}catch(e){toast(t('noHost'),true);return}
-  const file=r&&r.data&&r.data[0];
-  if(!file)return;
-  let raw='';
-  try{
-    if(FS)raw=FS.readFileSync(file,'utf8');
-    else{const x=CFS.readFile(file);if(x.err)throw 0;raw=x.data}
-  }catch(e){toast(t('impRead'),true);return}
-  const groups=parseGroups(raw);
-  if(!groups.length){toast(t('impNone')+' · '+t('impNoneWhy'),true);return}
-  take(groups);
+  pickStore();
 }
 
-/* ---------- groups ---------- */
-function addToColl(c,paths){
-  let n=0;
-  for(const p of paths)if(c.paths.indexOf(p)<0){c.paths.push(p);n++}
-  saveC();toast(t('added',n||paths.length,c.name));paint();
-}
-function newColl(name,paths){
-  const c={id:'c'+Date.now().toString(36),name:name,paths:[]};
-  COLLS.push(c);addToColl(c,paths||[]);return c;
-}
 function paintPick(){
   $('#pk2').textContent=t('addTo');$('#pkp').textContent=t('collsWhy');
   $('#pkgo').textContent=t('create');$('#pkn').placeholder=t('collName');$('#pkx').textContent=t('close');
@@ -1070,25 +1089,44 @@ function report(r,only){
         !!n||!(r.added||r.reused), n>0);
 }
 
+/* One sheet for any list Shelf needs to show: what an import did, what files it looked at. */
+let SHEET={title:'',why:'',rows:[],go:null};
 function paintDetail(){
-  $('#dt2').textContent=t('whatHappened');
+  $('#dt2').textContent=SHEET.title;
+  $('#dtp').textContent=SHEET.why||'';
+  $('#dtp').hidden=!SHEET.why;
   $('#dtx').textContent=t('close');
+  const extra=$('#dtgo');
+  extra.hidden=!SHEET.go;
+  if(SHEET.go){extra.textContent=SHEET.go.label;extra.onclick=()=>{detail(false);SHEET.go.run()}}
   const box=$('#dlist');box.innerHTML='';
-  if(!DETAIL)return;
-  const natural=r=>{r.querySelector('.fp').style.direction='inherit';return r};
-  for(const n of DETAIL.miss)
-    box.appendChild(natural(frow(icon.file,String(n),t('gone'),null)));
-  for(const line of DETAIL.bad){
-    const cut=String(line).indexOf(' - ');
-    box.appendChild(natural(frow(icon.file,cut>0?line.slice(0,cut):line,
-      cut>0?t('hostSaid')+' '+line.slice(cut+3):t('hostSaid'),null)));
+  for(const row of SHEET.rows){
+    const r=frow(row.icon||icon.file,row.name,row.sub,null);
+    r.querySelector('.fp').style.direction=row.ltr?'ltr':'inherit';
+    if(row.onTap){r.classList.add('tapme');r.onclick=()=>{detail(false);row.onTap()}}
+    box.appendChild(r);
   }
+}
+function listSheet(title,why,rows,go){
+  SHEET={title:title,why:why,rows:rows,go:go||null};
+  detail(true);
 }
 function detail(open){
   const d=$('#det');
   if(open){paintDetail();$('#toast').classList.remove('o');clearTimeout(tid);
     d.hidden=false;requestAnimationFrame(()=>d.classList.add('o'))}
   else{d.classList.remove('o');setTimeout(()=>d.hidden=true,320)}
+}
+function troubleSheet(){
+  if(!DETAIL)return;
+  const rows=[];
+  for(const n of DETAIL.miss)rows.push({name:String(n),sub:t('gone')});
+  for(const line of DETAIL.bad){
+    const cut=String(line).indexOf(' - ');
+    rows.push({name:cut>0?line.slice(0,cut):line,
+      sub:cut>0?t('hostSaid')+' '+line.slice(cut+3):t('hostSaid')});
+  }
+  listSheet(t('whatHappened'),'',rows);
 }
 
 async function doImport(only){
@@ -1134,7 +1172,7 @@ $('#pkgo').onclick=()=>{const n=$('#pkn').value.trim();if(!n)return;newColl(n,[.
 $('#pkn').onkeydown=e=>{if(e.key==='Enter')$('#pkgo').click()};
 $('#pkx').onclick=()=>pick(false);
 $('#pick').onclick=e=>{if(e.target.id==='pick')pick(false)};
-$('#toast').onclick=()=>{if(DETAIL)detail(true)};
+$('#toast').onclick=()=>{if(DETAIL)troubleSheet()};
 $('#dtx').onclick=()=>detail(false);
 $('#det').onclick=e=>{if(e.target.id==='det')detail(false)};
 $('#pvx').onclick=shut;
