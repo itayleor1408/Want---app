@@ -84,3 +84,28 @@ flowchart LR
 ```
 The phone sends the visible rectangle of a monitor (`view`); the agent crops and scales only that part, so zooming in gets sharper. Frames wait for the phone's `ack` (flow control).
 `encoder.py` sends only changed strips (merged rectangles) as JPEG patches onto the phone's backing canvas, sends a lighter full picture on big changes, and sharpens only the changed area once the screen is still. In Auto it sets quality from the bandwidth measured between each frame and its `ack`, and reports it to the phone (`net`).
+
+## Hush (`hush/`): Spotify gets out of the way while you edit
+```mermaid
+flowchart LR
+  PA[hush/panel/index.html<br/>CEP panel in Premiere / After Effects<br/>also a plain page at 127.0.0.1:8777] <-->|HTTP /state /settings /media| AG[hush/agent/agent.py<br/>aiohttp on 127.0.0.1 only]
+  AG --> DU[ducker.py<br/>attack / hold / fade state machine]
+  DU --> AW[audio_win.py<br/>WASAPI: Adobe peak meters,<br/>Spotify's mixer volume]
+  DU --> MW[media_win.py<br/>Windows media controls:<br/>now playing, pause/play/next/prev]
+  DU -.->|only when Spotify plays on a speaker or phone| SP[spotify.py<br/>Web API, PKCE, Premium]
+  AG --> DM[demo.py<br/>fake sound + fake Spotify, --demo]
+```
+The agent never asks Premiere anything: it watches the Adobe app's **own peak meter** in the Windows
+mixer, so it catches any sound (program monitor, RAM preview, scrubbing) with nothing installed inside
+Premiere, and the same code covers After Effects and Audition. `ducker.py` is the whole decision and is
+pure logic over two injected backends, which is why `tests/test_ducker.py` can drive it on a fake clock.
+
+Two modes: **volume** fades Spotify's mixer slider to `duck_to`% of the user's own level and back;
+**pause** pauses the track and resumes it, with a longer attack and hold so scrubbing does not stop the
+music. Switching mode undoes the other mode's effect. Hush restores on exit, treats the user moving
+Spotify's slider while idle as the new normal, and never resumes music the user paused themselves.
+
+Nothing needs a Spotify account: volume is WASAPI, transport and the track name are Windows' media
+session aimed at Spotify. `spotify.py` is only the fallback for music playing on another device
+(Premium-only, Spotify's rule). The server binds to `127.0.0.1`, refuses any web-page `Origin`, and
+never sends the stored refresh token to the panel.

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Hush panel for Premiere Pro and After Effects.
+     CEP, not UXP, on purpose: UXP is only generally available in Premiere (25.6+) and is still
+     beta in After Effects, while CEP runs in both. Adobe disables CEP by default in Dec 2028,
+     so this moves to UXP before then. -->
+<ExtensionManifest Version="9.0" ExtensionBundleId="com.itayleor.hush"
+  ExtensionBundleVersion="1.0.0" ExtensionBundleName="Hush"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <ExtensionList>
+    <Extension Id="com.itayleor.hush.panel" Version="1.0.0"/>
+  </ExtensionList>
+  <ExecutionEnvironment>
+    <HostList>
+      <Host Name="PPRO" Version="[14.0,99.9]"/>
+      <Host Name="AEFT" Version="[17.0,99.9]"/>
+      <Host Name="AUDT" Version="[13.0,99.9]"/>
+    </HostList>
+    <LocaleList><Locale Code="All"/></LocaleList>
+    <RequiredRuntimeList>
+      <RequiredRuntime Name="CSXS" Version="9.0"/>
+    </RequiredRuntimeList>
+  </ExecutionEnvironment>
+  <DispatchInfoList>
+    <Extension Id="com.itayleor.hush.panel">
+      <DispatchInfo>
+        <Resources>
+          <MainPath>./panel/index.html</MainPath>
+          <CEFCommandLine>
+            <!-- Node is only used to start the agent when it is not already running. -->
+            <Parameter>--enable-nodejs</Parameter>
+            <Parameter>--mixed-context</Parameter>
+          </CEFCommandLine>
+        </Resources>
+        <Lifecycle><AutoVisible>true</AutoVisible></Lifecycle>
+        <UI>
+          <Type>Panel</Type>
+          <Menu>Hush</Menu>
+          <Geometry>
+            <Size><Height>620</Height><Width>340</Width></Size>
+            <MinSize><Height>300</Height><Width>260</Width></MinSize>
+          </Geometry>
+        </UI>
+      </DispatchInfo>
+    </Extension>
+  </DispatchInfoList>
+</ExtensionManifest>

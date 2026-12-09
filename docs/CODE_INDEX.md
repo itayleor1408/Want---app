@@ -87,6 +87,38 @@ _none_
 
 `_jpeg`:23
 
+## hush/panel/index.html (553 lines, 23 symbols)
+
+`t`:192, `ic`:235, `api`:242, `pull`:247, `push`:251, `media`:257, `$`:262, `el`:263, `chips`:265, `group`:274, `toggleRow`:290, `chipRow`:295, `fitRows`:311, `boot`:315, `render`:326, `segTo`:429, `paintSlider`:440, `paintHero`:446, `paint`:473, `cep`:515, `openUrl`:516, `startAgent`:520, `showDown`:530
+
+## hush/agent/agent.py (291 lines, 2 symbols)
+
+`make_app`:159, `main`:264
+
+## hush/agent/ducker.py (153 lines, 1 symbols)
+
+`approach`:10
+
+## hush/agent/audio_win.py (101 lines, 0 symbols)
+
+_none_
+
+## hush/agent/media_win.py (134 lines, 1 symbols)
+
+`_tap`:26
+
+## hush/agent/spotify.py (206 lines, 1 symbols)
+
+`_post_form`:27
+
+## hush/agent/settings.py (118 lines, 6 symbols)
+
+`load`:64, `save`:73, `apply_patch`:80, `threshold`:99, `exes`:103, `app_of`:111
+
+## hush/agent/demo.py (73 lines, 0 symbols)
+
+_none_
+
 ## sync_api.js (241 lines, 19 symbols)
 
 `JS`:5, `sha`:6, `kvGet`:7, `kvPut`:8, `readBody`:9, `agorot`:17, `enqueue`:22, `hashKey`:29, `bearer`:30, `scoped`:31, `resolve`:33, `verifyGoogle`:40, `googleLogin`:49, `finishLogin`:58, `emailOn`:83, `sendCode`:84, `emailLogin`:93, `syncApi`:117, `syncCore`:138
