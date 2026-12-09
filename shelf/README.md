@@ -51,14 +51,23 @@ big messy folder, or add single videos one at a time, and sort them into groups 
 
 ### Bringing your organisation over from another panel
 
-If you have already sorted everything somewhere else, do not do it twice. Open the folder sheet,
-press **Import organisation from another panel**, and pick that panel's data file. Shelf reads
-the groups and the clips out of it, adds the clips to the list even when they live outside your
-folders, and leaves every file exactly where it is.
+If you have already sorted everything somewhere else, do not do it twice. Open the folder sheet
+and press **Import organisation from another panel**. You do not have to know where that panel
+keeps its data — Shelf looks for it, in the panels installed under
+`%APPDATA%\Adobe\CEP\extensions`, in `%APPDATA%\Adobe\Common\CEP`, and in the browser storage
+every CEP panel shares at `%LOCALAPPDATA%\Temp\cep_cache`. It shows you what it found and which
+file it came from before it adds anything. Only if it finds nothing does it ask you to pick a
+file yourself.
 
-It does not assume a shape: it walks the file for anything that pairs a name with paths to media
-and merges what it finds, including JSON buried inside a database or a log. If the panel keeps a
-plain `.json` next to itself, that is the one to pick.
+It assumes nothing about that file's shape, because its shape is whoever wrote it: it walks the
+data for anything that pairs a name with paths to media, reads an object keyed by group name the
+same as a list of named groups, and when the file is not JSON at all — a database, a log — it
+pulls the JSON out of it by counting brackets and reads that. Groups with the same name merge
+instead of duplicating. The clips come with it, so they are in your list even when they live
+outside any folder Shelf watches. No file moves.
+
+`node shelf/tests/test_import.cjs` runs that parser against the shapes a panel like that
+actually uses.
 
 ## What it looks at
 

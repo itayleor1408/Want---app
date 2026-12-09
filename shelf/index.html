@@ -254,8 +254,11 @@ const WORDS={
   foldersWhy:'מכאן מורכבת הרשימה: תיקיות שלמות, קבצים בודדים, והקבוצות שאתה מסדר בהן את הקליפים. הכול נשמר, גם אחרי שסוגרים את אפטר אפקט.',
   add:'הוספת תיקייה',addFiles:'הוספת סרטונים',close:'סגירה',remove:'הסרה',rename:'שינוי שם',
   impGroups:'יבוא סידור מתוסף אחר',
-  impWhy:'אם כבר סידרת את הבירולים בתוסף אחר, תבחר את קובץ הנתונים שלו. Shelf יקרא ממנו את הקבוצות ואת הקליפים ויוסיף אותם כאן, בלי לגעת בקבצים.',
+  impWhy:'אם כבר סידרת את הבירולים בתוסף אחר, תלחץ כאן. Shelf יחפש לבד בתוספים שמותקנים אצלך, יראה לך מה מצא, ויוסיף את הקבוצות ואת הקליפים. אם לא ימצא, יבקש ממך לבחור את קובץ הנתונים. הקבצים עצמם לא זזים.',
   impPick:'קובץ הנתונים של התוסף האחר',
+  impLook:'מחפש בתוספים שמותקנים אצלך…',
+  impFound:(g,c,f)=>'נמצאו '+g+' קבוצות ו-'+c+' קליפים ב:\n\n'+f+'\n\nלהוסיף אותם?',
+  impNothing:'לא מצאתי סידור באף תוסף מותקן. תבחר את קובץ הנתונים בעצמך.',
   impNone:'לא נמצא סידור בקובץ הזה',impNoneWhy:'לא היו בו קבוצות עם נתיבים לקבצי וידאו. אם אתה יודע איפה התוסף שומר את הנתונים, תנסה קובץ אחר שם.',
   impDone:(g,c)=>'יובאו '+g+' קבוצות ו-'+c+' קליפים',impRead:'לא הצלחתי לקרוא את הקובץ',
   sources:'מאיפה הקליפים',folders:'תיקיות',loose:'קבצים בודדים',colls:'הקבוצות שלי',
@@ -282,8 +285,11 @@ const WORDS={
   foldersWhy:'What the list is made of: whole folders, single files, and the groups you sort clips into. All of it is remembered, so it is still here next time you open After Effects.',
   add:'Add a folder',addFiles:'Add videos',close:'Close',remove:'Remove',rename:'Rename',
   impGroups:'Import organisation from another panel',
-  impWhy:'Already sorted your b-roll in another panel? Pick its data file. Shelf reads the groups and the clips out of it and adds them here, without touching a single file.',
+  impWhy:'Already sorted your b-roll in another panel? Press this. Shelf searches the panels you have installed, shows you what it found, and adds the groups and the clips. If it finds nothing it asks you for the data file. No file moves.',
   impPick:"The other panel's data file",
+  impLook:'Looking through the panels you have installed…',
+  impFound:(g,c,f)=>'Found '+g+' groups and '+c+' clips in:\n\n'+f+'\n\nAdd them?',
+  impNothing:'Nothing organised found in any installed panel. Pick the data file yourself.',
   impNone:'No organisation in that file',impNoneWhy:'It held no groups with paths to video files. If you know where that panel keeps its data, try another file there.',
   impDone:(g,c)=>'Imported '+g+' groups and '+c+' clips',impRead:'That file could not be read',
   sources:'Where the clips come from',folders:'Folders',loose:'Single files',colls:'Your groups',
@@ -724,23 +730,47 @@ function harvest(node,found){
     for(const k in n){
       const v=n[k];
       if(Array.isArray(v)&&!/^\d+$/.test(k)&&k.length<60&&HOLDER.indexOf(k.toLowerCase())<0){
-        const ps2=pathsIn(v);                      // an object keyed by group name
+        // Only claim the key as the group name when the items are not named groups themselves,
+        // or "library.bins" becomes one group called "bins" holding everything.
+        const named=v.some(x=>x&&typeof x==='object'&&!Array.isArray(x)&&nameOf(x)&&pathsIn(x).length);
+        const ps2=named?[]:pathsIn(v);              // an object keyed by group name
         if(ps2.length){found.push({name:k,paths:ps2});continue}
       }
       walk(v,d+1);
     }
   })(node,0);
 }
+/* A database or a log is not JSON, but it has JSON inside it. Matching braces with a regex cuts
+   every fragment short at the first closing bracket, so the brackets are counted instead. */
+function fragments(raw){
+  const out=[];
+  for(let i=0;i<raw.length&&out.length<400;i++){
+    const open=raw[i];
+    if(open!=='{'&&open!=='[')continue;
+    const close=open==='{'?'}':']';
+    let depth=0,str=false,esc=false,end=-1;
+    for(let j=i;j<raw.length&&j<i+200000;j++){
+      const c=raw[j];
+      if(esc){esc=false;continue}
+      if(c==='\\'){if(str)esc=true;continue}
+      if(c==='"'){str=!str;continue}
+      if(str)continue;
+      if(c===open)depth++;
+      else if(c===close){depth--;if(!depth){end=j;break}}
+    }
+    if(end<0)continue;
+    if(end-i>=20)out.push(raw.slice(i,end+1));
+    i=end;                                  // do not re-read what this fragment already covered
+  }
+  return out;
+}
+
 function parseGroups(raw){
   const found=[];
   let data=null;
   try{data=JSON.parse(raw)}catch(e){}
   if(data)harvest(data,found);
-  if(!found.length){
-    // not JSON (a database, a log): pull every JSON fragment out of it and read those
-    const frags=raw.match(/[\[{][\s\S]{20,40000}?[\]}]/g)||[];
-    for(const f of frags){try{harvest(JSON.parse(f),found)}catch(e){}}
-  }
+  if(!found.length)for(const f of fragments(raw)){try{harvest(JSON.parse(f),found)}catch(e){}}
   const map=new Map();
   for(const g of found){
     const key=g.name.toLowerCase();
@@ -753,7 +783,78 @@ function parseGroups(raw){
   }
   return [...map.values()].filter(g=>g.paths.length);
 }
+const STORE=/\.(json|txt|dat|db|sqlite|storage|localstorage|ldb|log|store|state|config|settings)$/i;
+const BIGGEST=12*1024*1024;
+
+function candidates(){
+  if(!FS)return[];
+  const roots=[];
+  const app=(window.cep&&window.cep.process)?null:null;
+  const APPDATA=(typeof process!=='undefined'&&process.env&&process.env.APPDATA)||'';
+  const LOCAL=(typeof process!=='undefined'&&process.env&&process.env.LOCALAPPDATA)||'';
+  if(APPDATA){
+    roots.push(APPDATA.replace(/\\/g,'/')+'/Adobe/CEP/extensions');
+    roots.push(APPDATA.replace(/\\/g,'/')+'/Adobe/Common/CEP');
+  }
+  if(LOCAL)roots.push(LOCAL.replace(/\\/g,'/')+'/Temp/cep_cache');
+  const out=[],seen=new Set();
+  const walk=(dir,depth)=>{
+    if(depth>5||out.length>400)return;
+    let list;try{list=FS.readdirSync(dir,{withFileTypes:true})}catch(e){return}
+    for(const e of list){
+      const p=dir+'/'+e.name;
+      if(e.isDirectory()){if(e.name!=='node_modules')walk(p,depth+1);continue}
+      if(!STORE.test(e.name))continue;
+      if(/manifest|package\.json|tsconfig|bower|\.min\./i.test(e.name))continue;
+      let st;try{st=FS.statSync(p)}catch(e2){continue}
+      if(!st.size||st.size>BIGGEST)continue;
+      if(seen.has(p))continue;
+      seen.add(p);out.push({path:p,time:st.mtimeMs});
+    }
+  };
+  for(const r of roots)walk(r,0);
+  out.sort((a,b)=>b.time-a.time);                 // whatever was written last is the live store
+  return out.slice(0,400);
+}
+
+function sniff(){
+  let best=null;
+  for(const c of candidates()){
+    let raw;
+    try{raw=FS.readFileSync(c.path,'latin1')}catch(e){continue}
+    if(!/\.(mp4|mov|m4v|avi|mkv|webm|mxf|png|jpe?g)/i.test(raw))continue;
+    let groups=[];
+    try{groups=parseGroups(raw)}catch(e){continue}
+    if(!groups.length)continue;
+    const clips=groups.reduce((n,g)=>n+g.paths.length,0);
+    if(!best||clips>best.clips)best={file:c.path,groups:groups,clips:clips};
+  }
+  return best;
+}
+
+function take(groups){
+  const seen=new Set(LOOSE.map(f=>f.path));
+  let clips=0;
+  for(const g of groups){
+    for(const p of g.paths)if(!seen.has(p)){seen.add(p);LOOSE.push({path:p,name:p.split('/').pop()});clips++}
+    const had=COLLS.find(c=>c.name.toLowerCase()===g.name.toLowerCase());
+    if(had){for(const p of g.paths)if(had.paths.indexOf(p)<0)had.paths.push(p)}
+    else COLLS.push({id:'c'+Date.now().toString(36)+COLLS.length,name:g.name,paths:g.paths.slice()});
+  }
+  saveL();saveC();load();paintSheet();
+  toast(t('impDone',groups.length,clips));
+}
+
 function importGroups(){
+  if(FS){
+    toast(t('impLook'));
+    const hit=sniff();
+    if(hit){
+      if(confirm(t('impFound',hit.groups.length,hit.clips,hit.file)))take(hit.groups);
+      return;
+    }
+    toast(t('impNothing'),true);
+  }
   if(!CFS||!CFS.showOpenDialogEx){toast(t('noHost'),true);return}
   let r;
   try{r=CFS.showOpenDialogEx(false,false,t('impPick'))}catch(e){toast(t('noHost'),true);return}
@@ -766,16 +867,7 @@ function importGroups(){
   }catch(e){toast(t('impRead'),true);return}
   const groups=parseGroups(raw);
   if(!groups.length){toast(t('impNone')+' · '+t('impNoneWhy'),true);return}
-  const seen=new Set(LOOSE.map(f=>f.path));
-  let clips=0;
-  for(const g of groups){
-    for(const p of g.paths)if(!seen.has(p)){seen.add(p);LOOSE.push({path:p,name:p.split('/').pop()});clips++}
-    const had=COLLS.find(c=>c.name.toLowerCase()===g.name.toLowerCase());
-    if(had){for(const p of g.paths)if(had.paths.indexOf(p)<0)had.paths.push(p)}
-    else COLLS.push({id:'c'+Date.now().toString(36)+COLLS.length,name:g.name,paths:g.paths.slice()});
-  }
-  saveL();saveC();load();paintSheet();
-  toast(t('impDone',groups.length,clips));
+  take(groups);
 }
 
 /* ---------- groups ---------- */
