@@ -14,8 +14,11 @@ Right-click Start → Terminal, paste, Enter:
 irm https://raw.githubusercontent.com/itayleor1408/Want---app/refs/heads/claude/kind-mendel-qdnrkx/shelf/install.ps1 | iex
 ```
 
+Or, if you would rather not touch a terminal: download **`Install Shelf.bat`** from this folder
+and double-click it. It runs the same line.
+
 Then restart After Effects or Premiere and open **Window → Extensions → Shelf**.
-Running it again updates Shelf and keeps your folders.
+Running either one again updates Shelf and keeps your folders.
 
 Nothing runs in the background: it is only a panel. No Python, no agent, no account.
 
