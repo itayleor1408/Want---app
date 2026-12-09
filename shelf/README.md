@@ -27,6 +27,8 @@ Nothing runs in the background: it is only a panel. No Python, no agent, no acco
 | **Tap a clip** | selects it. Tap more for more. Clear the lot with the green ✕ in the header, by tapping the empty space around the clips, or with `Esc`. |
 | **▶ on a clip** | opens it: plays it right there, with ‹ › to walk the list, the groups it is in, and Import for that one clip. |
 | **＋ in the bar** | puts everything selected into a group. |
+| **Pencil in the folder sheet** | renames a group or a folder. The × next to it removes one; removing never deletes a file. |
+| **Speaker in the preview** | sound on or off while you look through clips. It stays how you leave it. |
 | **To project / To comp** | where the import lands. "To project" only puts it in the project, inside a bin called `Shelf`. "To comp" (After Effects) or "To timeline" (Premiere) also drops it where the playhead is. |
 | **Import** | brings in everything selected, as one undo step. |
 | **Search** | matches the file name and the path, word by word: `drone coast` finds `drone_coastline.mp4`. |
@@ -46,6 +48,17 @@ touches the files.
 
 If your b-roll is not in tidy folders, this is the part that replaces them: point Shelf at one
 big messy folder, or add single videos one at a time, and sort them into groups afterwards.
+
+### Bringing your organisation over from another panel
+
+If you have already sorted everything somewhere else, do not do it twice. Open the folder sheet,
+press **Import organisation from another panel**, and pick that panel's data file. Shelf reads
+the groups and the clips out of it, adds the clips to the list even when they live outside your
+folders, and leaves every file exactly where it is.
+
+It does not assume a shape: it walks the file for anything that pairs a name with paths to media
+and merges what it finds, including JSON buried inside a database or a log. If the panel keeps a
+plain `.json` next to itself, that is the one to pick.
 
 ## What it looks at
 

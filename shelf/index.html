@@ -84,6 +84,8 @@ h1 b{font-size:13px;font-weight:700;color:var(--s);letter-spacing:0;white-space:
 .crow .fp{direction:inherit}
 .frow .fx{width:30px;height:30px;border-radius:50%;background:var(--fl);display:grid;place-items:center;color:var(--s);flex:none}
 .two{display:flex;gap:9px}
+.why2{font-size:12px;font-weight:600;color:var(--s);line-height:1.45;margin:8px 4px 0}
+.fx.fe{margin-inline-end:4px}
 .two .wide{flex:1;min-width:0}
 .wide{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:16px;padding:13px;border-radius:16px;background:var(--fl);font-size:15px;font-weight:800;color:var(--t);transition:transform .25s var(--spring)}
 .wide:active{transform:scale(.97)}
@@ -144,8 +146,12 @@ h1 b.hot{color:var(--a)}
 .pvn{font-size:16px;font-weight:800;letter-spacing:-.02em;word-break:break-word}
 .pvp{font-size:11.5px;font-weight:600;color:var(--s);direction:ltr;text-align:start;margin-top:3px;word-break:break-all}
 :root[dir=rtl] .pvp{text-align:end}
-.pvm{flex:1;min-height:0;display:grid;place-items:center;background:#000;border-radius:20px;overflow:hidden}
-.pvm video,.pvm img{max-width:100%;max-height:100%;display:block}
+.pvm{flex:1;min-height:0;min-width:0;display:grid;place-items:center;background:#000;border-radius:20px;overflow:hidden;position:relative}
+.pvm video,.pvm img{width:100%;height:100%;object-fit:contain;display:block;background:#000}
+/* A panel can be any size the user drags it to, so the chrome gives way before the picture does. */
+@media(max-height:560px){.pvtags{display:none}.pvp{display:none}#prev{padding-top:8px}.pvtop{margin-bottom:8px}.pvbar{margin-top:9px}}
+@media(max-height:400px){.pvn{font-size:14px}.rb.big{width:38px;height:38px}#pvimp{padding:10px}}
+@media(max-width:300px){.pvi{display:none}}
 .pvdemo{width:100%;height:100%;display:grid;place-items:center;color:rgba(255,255,255,.5)}
 .pverr{color:var(--s);font-size:13.5px;font-weight:600;padding:20px;text-align:center;margin:0}
 .pvtags{margin-top:12px}
@@ -155,6 +161,8 @@ h1 b.hot{color:var(--a)}
 .trow::-webkit-scrollbar{display:none}
 .trow .chip{flex:none;max-width:170px}
 .pvbar{display:flex;align-items:center;gap:10px;margin-top:14px}
+.rb.off{color:var(--s);opacity:.75}
+:root[dir=rtl] #pvprev svg,:root[dir=rtl] #pvnext svg{transform:scaleX(-1)}
 .rb.big{width:44px;height:44px}
 .rb.big[disabled]{opacity:.3;cursor:default}
 #pvimp{flex:1;padding:13px;border-radius:15px;background:var(--a);color:#fff;font-size:15px;font-weight:800;
@@ -207,6 +215,8 @@ h1 b.hot{color:var(--a)}
   <h2 id="sh2"></h2><p class="why" id="shp"></p>
   <div id="flist"></div>
   <div class="two"><button class="wide pri" id="addf"></button><button class="wide" id="addfl"></button></div>
+  <button class="wide" id="impg"></button>
+  <p class="why2" id="impw"></p>
   <button class="wide" id="shut"></button>
 </div></div>
 
@@ -221,6 +231,7 @@ h1 b.hot{color:var(--a)}
   <div class="pvtop">
     <div class="pvc"><div class="pvn" id="pvn"></div><div class="pvp" id="pvp"></div></div>
     <span class="pvi" id="pvi"></span>
+    <button class="rb" id="pvmute" title=""></button>
     <button class="rb" id="pvx" title=""><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
   </div>
   <div class="pvm" id="pvm"></div>
@@ -241,14 +252,19 @@ const WORDS={
  he:{dir:'rtl',name:'מדף',search:'חיפוש בבירולים',clips:n=>n===1?'קליפ אחד':n+' קליפים',
   of:(n,m)=>n+' מתוך '+m, boxTitle:'תיקיות הבירולים',
   foldersWhy:'מכאן מורכבת הרשימה: תיקיות שלמות, קבצים בודדים, והקבוצות שאתה מסדר בהן את הקליפים. הכול נשמר, גם אחרי שסוגרים את אפטר אפקט.',
-  add:'הוספת תיקייה',addFiles:'הוספת סרטונים',close:'סגירה',remove:'הסרה',
+  add:'הוספת תיקייה',addFiles:'הוספת סרטונים',close:'סגירה',remove:'הסרה',rename:'שינוי שם',
+  impGroups:'יבוא סידור מתוסף אחר',
+  impWhy:'אם כבר סידרת את הבירולים בתוסף אחר, תבחר את קובץ הנתונים שלו. Shelf יקרא ממנו את הקבוצות ואת הקליפים ויוסיף אותם כאן, בלי לגעת בקבצים.',
+  impPick:'קובץ הנתונים של התוסף האחר',
+  impNone:'לא נמצא סידור בקובץ הזה',impNoneWhy:'לא היו בו קבוצות עם נתיבים לקבצי וידאו. אם אתה יודע איפה התוסף שומר את הנתונים, תנסה קובץ אחר שם.',
+  impDone:(g,c)=>'יובאו '+g+' קבוצות ו-'+c+' קליפים',impRead:'לא הצלחתי לקרוא את הקובץ',
   sources:'מאיפה הקליפים',folders:'תיקיות',loose:'קבצים בודדים',colls:'הקבוצות שלי',
   collsWhy:'קבוצה היא רשימה בשם שלך. אותו קליף יכול להיות בכמה קבוצות, והקבצים עצמם לא זזים בדיסק.',
   newColl:'קבוצה חדשה',collName:'שם הקבוצה',addTo:'הוספה לקבוצה',create:'יצירה',
   inColl:n=>n+(n===1?' קליף':' קליפים'),added:(n,c)=>n+' נוספו ל'+c,removedFrom:c=>'הוסר מ'+c,
   emptyColl:'הקבוצה ריקה',emptyCollWhy:c=>'עוד לא הוספת קליפים ל'+c+'. תסמן קליפים ותלחץ על הפלוס.',
   delColl:c=>'למחוק את '+c+'? הקבצים עצמם לא ייעלמו.',
-  prev:'הקודם',next:'הבא',play:'תצוגה מקדימה',noPlay:'אי אפשר לנגן את הפורמט הזה כאן. הייבוא עובד רגיל.',
+  prev:'הקודם',next:'הבא',play:'תצוגה מקדימה',mute:'השתקה',unmute:'הפעלת קול',noPlay:'אי אפשר לנגן את הפורמט הזה כאן. הייבוא עובד רגיל.',
   inGroups:'בקבוצות',tapColl:'תלחץ כדי להוסיף או להוריד',
   empty:'אין עדיין תיקיית בירולים',emptyWhy:'תבחר את התיקייה שבה הבירולים שלך שמורים, והם יופיעו כאן. אפשר להוסיף כמה תיקיות שרוצים.',
   pick:'בחירת תיקייה',
@@ -264,14 +280,19 @@ const WORDS={
  en:{dir:'ltr',name:'Shelf',search:'Search your b-roll',clips:n=>n===1?'1 clip':n+' clips',
   of:(n,m)=>n+' of '+m, boxTitle:'B-roll folders',
   foldersWhy:'What the list is made of: whole folders, single files, and the groups you sort clips into. All of it is remembered, so it is still here next time you open After Effects.',
-  add:'Add a folder',addFiles:'Add videos',close:'Close',remove:'Remove',
+  add:'Add a folder',addFiles:'Add videos',close:'Close',remove:'Remove',rename:'Rename',
+  impGroups:'Import organisation from another panel',
+  impWhy:'Already sorted your b-roll in another panel? Pick its data file. Shelf reads the groups and the clips out of it and adds them here, without touching a single file.',
+  impPick:"The other panel's data file",
+  impNone:'No organisation in that file',impNoneWhy:'It held no groups with paths to video files. If you know where that panel keeps its data, try another file there.',
+  impDone:(g,c)=>'Imported '+g+' groups and '+c+' clips',impRead:'That file could not be read',
   sources:'Where the clips come from',folders:'Folders',loose:'Single files',colls:'Your groups',
   collsWhy:'A group is a list with a name you chose. One clip can sit in several groups, and nothing moves on disk.',
   newColl:'New group',collName:'Group name',addTo:'Add to a group',create:'Create',
   inColl:n=>n+(n===1?' clip':' clips'),added:(n,c)=>n+' added to '+c,removedFrom:c=>'Removed from '+c,
   emptyColl:'This group is empty',emptyCollWhy:c=>'Nothing in '+c+' yet. Select some clips and press the plus.',
   delColl:c=>'Delete '+c+'? The files themselves stay where they are.',
-  prev:'Previous',next:'Next',play:'Preview',noPlay:'This format will not play here. Importing still works.',
+  prev:'Previous',next:'Next',play:'Preview',mute:'Mute',unmute:'Sound on',noPlay:'This format will not play here. Importing still works.',
   inGroups:'In groups',tapColl:'Tap to add or remove',
   empty:'No b-roll folder yet',emptyWhy:'Point Shelf at the folder your b-roll lives in and it shows up here. You can add as many folders as you like.',
   pick:'Choose a folder',
@@ -325,6 +346,7 @@ const IMG='png jpg jpeg webp gif bmp tif tiff heic avif'.split(' ');
 const SKIP=new Set(['node_modules','.git','proxies','previews','adobe premiere pro auto-save','after effects auto-save']);
 const ext=n=>{const i=n.lastIndexOf('.');return i<0?'':n.slice(i+1).toLowerCase()};
 
+let MUTE=localStorage.getItem('shelfMute')==='1';
 let FOLDERS=[],LOOSE=[],COLLS=[],LIB=[],SEL=new Set(),FILTER='',VIEW={t:'all',k:''},
     MODE='project',LOADING=false,DEMO=false,PV=-1;
 const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||d)}catch(e){return JSON.parse(d)}};
@@ -410,6 +432,8 @@ const sec=s=>{if(!s)return'';const m=Math.floor(s/60),x=Math.round(s%60);return 
 const icon={video:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5.5" width="13" height="13" rx="3"/><path d="m15.5 11 5-3v8l-5-3z"/></svg>',
  image:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="3"/><circle cx="8.5" cy="10" r="1.6"/><path d="m4 17 4.6-4.3a2 2 0 0 1 2.7 0L20 20"/></svg>',
  check:'<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4.5 4.5L19 7"/></svg>',
+ spk:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6.5 9H3v6h3.5L11 19z"/><path d="M15.5 9.2a4 4 0 0 1 0 5.6"/><path d="M18.2 6.5a8 8 0 0 1 0 11"/></svg>',
+ spkx:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6.5 9H3v6h3.5L11 19z"/><path d="m16 9.5 5 5M21 9.5l-5 5"/></svg>',
  tag:'<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12V5a2 2 0 0 1 2-2h7l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.3" fill="currentColor"/></svg>',
  play:'<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.6v12.8a1 1 0 0 0 1.52.85l10.2-6.4a1 1 0 0 0 0-1.7L9.52 4.75A1 1 0 0 0 8 5.6z"/></svg>',
  plus:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
@@ -474,7 +498,9 @@ function paint(){
   $('#bl').textContent=LANG==='he'?'EN':'עב';
   $('#sh2').textContent=t('sources');$('#shp').textContent=t('foldersWhy');
   $('#addfl').textContent=t('addFiles');
+  $('#impg').textContent=t('impGroups');$('#impw').textContent=t('impWhy');
   $('#badd').title=t('addTo');$('#badd').innerHTML=icon.plus;
+  paintMute();
   $('#pvx').title=t('close');$('#pvprev').title=t('prev');$('#pvnext').title=t('next');
   $('#addf').textContent=t('add');$('#shut').textContent=t('close');
   const placeKey=HOST==='AEFT'?'placeAE':'place';
@@ -606,13 +632,18 @@ function addFolder(){
   saveF();PICK='';load();paintSheet();
 }
 
-function frow(ico,name,sub,onX){
+function frow(ico,name,sub,onX,onName){
   const r=el('<div class="frow"><span class="fi">'+ico+'</span>'+
     '<span class="fc"><span class="fn"></span><span class="fp"></span></span>'+
+    (onName?'<button class="fx fe" title="'+t('rename')+'"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5 19.5 9.5M4 20l1-4.5L16 4.5a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19z"/></svg></button>':'')+
     '<button class="fx" title="'+t('remove')+'"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>');
   r.querySelector('.fn').textContent=name;
   r.querySelector('.fp').textContent=sub;
-  r.querySelector('.fx').onclick=onX;
+  r.querySelectorAll('.fx')[onName?1:0].onclick=onX;
+  if(onName)r.querySelector('.fe').onclick=()=>{
+    const n=prompt(t('rename'),name);
+    if(n&&n.trim()&&n.trim()!==name)onName(n.trim());
+  };
   return r;
 }
 
@@ -641,13 +672,14 @@ function paintSheet(){
       COLLS=COLLS.filter(x=>x.id!==c.id);saveC();
       if(VIEW.t==='coll'&&VIEW.k===c.id)VIEW={t:'all',k:''};
       paint();paintSheet();
-    }));
+    },n=>{c.name=n;saveC();paint();paintSheet()}));
   }
   if(FOLDERS.length)box.appendChild(el('<p class="gl">'+t('folders')+'</p>'));
   for(const f of FOLDERS){
     box.appendChild(frow(folderIco,f.name,f.path,()=>{
       FOLDERS=FOLDERS.filter(x=>x.path!==f.path);saveF();
-      if(VIEW.k===f.path)VIEW={t:'all',k:''};load();paintSheet()}));
+      if(VIEW.k===f.path)VIEW={t:'all',k:''};load();paintSheet()},
+      n=>{f.name=n;saveF();paint();paintSheet()}));
   }
   if(LOOSE.length){
     box.appendChild(el('<p class="gl">'+t('loose')+'</p>'));
@@ -659,6 +691,91 @@ function sheet(open){
   const s=$('#sheet');
   if(open){paintSheet();s.hidden=false;requestAnimationFrame(()=>s.classList.add('o'))}
   else{s.classList.remove('o');setTimeout(()=>s.hidden=true,320)}
+}
+
+/* ---------- importing someone else's organisation ----------
+   Another panel's store is whatever its author chose, so this does not assume a shape: it walks
+   the data for anything that pairs a name with paths to media, and merges what it finds. */
+const MEDIA=/\.(mp4|mov|m4v|avi|mkv|webm|mxf|mpg|mpeg|wmv|mts|m2ts|png|jpe?g|webp|gif|bmp|tiff?|heic|avif)$/i;
+const HOLDER=['paths','files','clips','items','assets','children','list','media','videos','sources','entries'];
+const isPath=x=>typeof x==='string'&&MEDIA.test(x.trim())&&/[\/\\]/.test(x);
+
+function pathsIn(node){
+  const out=[];
+  (function go(x,d){
+    if(d>7||x==null)return;
+    if(typeof x==='string'){if(isPath(x))out.push(x.trim());return}
+    if(Array.isArray(x)){for(const y of x)go(y,d+1);return}
+    if(typeof x==='object')for(const k in x)go(x[k],d+1);
+  })(node,0);
+  return out;
+}
+function nameOf(o){
+  for(const k of ['name','title','label','group','collection','category','bin','tag'])
+    if(typeof o[k]==='string'&&o[k].trim()&&o[k].trim().length<60)return o[k].trim();
+  return'';
+}
+function harvest(node,found){
+  (function walk(n,d){
+    if(d>7||n==null||typeof n!=='object')return;
+    if(Array.isArray(n)){for(const x of n)walk(x,d+1);return}
+    const nm=nameOf(n),ps=pathsIn(n);
+    if(nm&&ps.length){found.push({name:nm,paths:ps});return}
+    for(const k in n){
+      const v=n[k];
+      if(Array.isArray(v)&&!/^\d+$/.test(k)&&k.length<60&&HOLDER.indexOf(k.toLowerCase())<0){
+        const ps2=pathsIn(v);                      // an object keyed by group name
+        if(ps2.length){found.push({name:k,paths:ps2});continue}
+      }
+      walk(v,d+1);
+    }
+  })(node,0);
+}
+function parseGroups(raw){
+  const found=[];
+  let data=null;
+  try{data=JSON.parse(raw)}catch(e){}
+  if(data)harvest(data,found);
+  if(!found.length){
+    // not JSON (a database, a log): pull every JSON fragment out of it and read those
+    const frags=raw.match(/[\[{][\s\S]{20,40000}?[\]}]/g)||[];
+    for(const f of frags){try{harvest(JSON.parse(f),found)}catch(e){}}
+  }
+  const map=new Map();
+  for(const g of found){
+    const key=g.name.toLowerCase();
+    if(!map.has(key))map.set(key,{name:g.name,paths:[]});
+    const m=map.get(key);
+    for(const raw2 of g.paths){
+      const p=raw2.replace(/\\/g,'/').replace(/^file:\/+/i,'');
+      if(m.paths.indexOf(p)<0)m.paths.push(p);
+    }
+  }
+  return [...map.values()].filter(g=>g.paths.length);
+}
+function importGroups(){
+  if(!CFS||!CFS.showOpenDialogEx){toast(t('noHost'),true);return}
+  let r;
+  try{r=CFS.showOpenDialogEx(false,false,t('impPick'))}catch(e){toast(t('noHost'),true);return}
+  const file=r&&r.data&&r.data[0];
+  if(!file)return;
+  let raw='';
+  try{
+    if(FS)raw=FS.readFileSync(file,'utf8');
+    else{const x=CFS.readFile(file);if(x.err)throw 0;raw=x.data}
+  }catch(e){toast(t('impRead'),true);return}
+  const groups=parseGroups(raw);
+  if(!groups.length){toast(t('impNone')+' · '+t('impNoneWhy'),true);return}
+  const seen=new Set(LOOSE.map(f=>f.path));
+  let clips=0;
+  for(const g of groups){
+    for(const p of g.paths)if(!seen.has(p)){seen.add(p);LOOSE.push({path:p,name:p.split('/').pop()});clips++}
+    const had=COLLS.find(c=>c.name.toLowerCase()===g.name.toLowerCase());
+    if(had){for(const p of g.paths)if(had.paths.indexOf(p)<0)had.paths.push(p)}
+    else COLLS.push({id:'c'+Date.now().toString(36)+COLLS.length,name:g.name,paths:g.paths.slice()});
+  }
+  saveL();saveC();load();paintSheet();
+  toast(t('impDone',groups.length,clips));
 }
 
 /* ---------- groups ---------- */
@@ -699,6 +816,7 @@ function preview(i){
   $('#pvp').textContent=c.path;
   $('#pvi').textContent=(i+1)+' / '+list.length;
   $('#pvimp').textContent=t('impOne');
+  paintMute();
   $('#pvprev').disabled=i<=0;$('#pvnext').disabled=i>=list.length-1;
   const m=$('#pvm');m.innerHTML='';
   if(c.demo){
@@ -708,7 +826,7 @@ function preview(i){
     const img=new Image();img.src=fileUrl(c.path);m.appendChild(img);
   }else{
     const v=document.createElement('video');
-    v.src=fileUrl(c.path);v.controls=true;v.autoplay=true;v.loop=true;v.playsInline=true;
+    v.src=fileUrl(c.path);v.controls=true;v.autoplay=true;v.loop=true;v.playsInline=true;v.muted=MUTE;
     v.onerror=()=>{m.innerHTML='<p class="pverr">'+t('noPlay')+'</p>'};
     m.appendChild(v);
   }
@@ -734,6 +852,13 @@ function preview(i){
   }
   box.hidden=false;requestAnimationFrame(()=>box.classList.add('o'));
 }
+function paintMute(){
+  const b=$('#pvmute');
+  b.innerHTML=MUTE?icon.spkx:icon.spk;
+  b.title=MUTE?t('unmute'):t('mute');
+  b.classList.toggle('off',MUTE);
+}
+
 function shut(){
   const box=$('#prev');box.classList.remove('o');
   const v=box.querySelector('video');if(v){v.pause();v.removeAttribute('src');v.load()}
@@ -761,6 +886,7 @@ $('#bfo').onclick=()=>sheet(true);
 $('#shut').onclick=()=>sheet(false);
 $('#addf').onclick=addFolder;
 $('#addfl').onclick=addFiles;
+$('#impg').onclick=importGroups;
 $('#sheet').onclick=e=>{if(e.target.id==='sheet')sheet(false)};
 $('#brf').onclick=e=>{const b=e.currentTarget;b.classList.add('on');setTimeout(()=>b.classList.remove('on'),420);load()};
 $('#bl').onclick=()=>{LANG=LANG==='he'?'en':'he';localStorage.setItem('shelfLang',LANG);paint()};
@@ -774,6 +900,8 @@ $('#pkn').onkeydown=e=>{if(e.key==='Enter')$('#pkgo').click()};
 $('#pkx').onclick=()=>pick(false);
 $('#pick').onclick=e=>{if(e.target.id==='pick')pick(false)};
 $('#pvx').onclick=shut;
+$('#pvmute').onclick=()=>{MUTE=!MUTE;localStorage.setItem('shelfMute',MUTE?'1':'0');
+  const v=$('#pvm').querySelector('video');if(v)v.muted=MUTE;paintMute()};
 $('#pvprev').onclick=()=>preview(PV-1);
 $('#pvnext').onclick=()=>preview(PV+1);
 $('#pvimp').onclick=()=>{const c=shown()[PV];if(c)doImport(c.path)};
