@@ -121,10 +121,19 @@ flowchart LR
 ```
 
 One file, no agent, nothing in the background: the panel reads the folders itself with Node's `fs`
-and calls `Shelf.importFiles` over CEP's `evalScript`. Thumbnails are the real frame, pulled with a
-`#t=1` media fragment on a `<video>` rather than a canvas, so nothing is decoded whole and no canvas
-can be tainted by a `file://` source. Tiles load through an `IntersectionObserver`, so a folder of a
-thousand clips costs three screens of decoding.
+and calls `Shelf.importFiles` over CEP's `evalScript`. Tiles load through an
+`IntersectionObserver`, so a folder of a thousand clips costs three screens of decoding.
+
+Thumbnails are the real frame, and they are built once. `draw()` seeks a `<video>` to a quarter of
+the way in, `shrink()` paints it to a 320px canvas — the panel runs with
+`--allow-file-access-from-files`, so a `file://` source does not taint it — and `saveThumb()` writes
+the jpeg to `%APPDATA%\Shelf\thumbs` under a hash of path, time and size, with the duration beside
+it in localStorage because the saved frame no longer carries one. Afterwards `thumb()` reads the
+jpeg and nothing is decoded at all. The queue runs two at a time; visible tiles are pushed to the
+front, `sweep()` fills the rest in the background, and `paintProgress()` shows the count and
+percentage in a bar at the bottom that lifts itself above the import bar (`--barh`, measured, not
+guessed) and takes itself away when the queue drains. A file Windows cannot decode goes into
+`shelfNoThumb` and is not tried again.
 
 `reveal()` opens Explorer with the file selected, over Node's `child_process` first, CEP's own
 `createProcess` second, and the default file handler last: explorer.exe exits 1 even when it

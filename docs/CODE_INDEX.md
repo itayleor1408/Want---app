@@ -123,9 +123,9 @@ _none_
 
 `head`:16
 
-## shelf/index.html (1213 lines, 64 symbols)
+## shelf/index.html (1384 lines, 76 symbols)
 
-`t`:366, `es`:371, `esc`:372, `uriPath`:375, `loadHost`:379, `ensureHost`:387, `host`:398, `canRead`:409, `readDir`:411, `stat`:417, `fileUrl`:422, `ext`:428, `read`:433, `saveF`:436, `saveL`:437, `saveC`:438, `coll`:439, `collsOf`:440, `scan`:442, `loose`:459, `load`:470, `demo`:492, `demoLib`:498, `$`:510, `el`:511, `sec`:512, `shown`:526, `keep`:548, `thumb`:550, `paint`:575, `paintFolders`:650, `clearSel`:669, `paintHead`:673, `paintBar`:680, `toast`:700, `addFolder`:710, `frow`:722, `addFiles`:737, `paintSheet`:752, `sheet`:777, `reveal`:785, `isPath`:814, `pathsIn`:816, `nameOf`:826, `harvest`:831, `fragments`:852, `parseGroups`:875, `candidates`:896, `sniff`:927, `take`:942, `tryStore`:955, `pickStore`:968, `importGroups`:976, `paintPick`:998, `pick`:1010, `preview`:1017, `paintMute`:1063, `shut`:1070, `report`:1080, `paintDetail`:1096, `listSheet`:1117, `detail`:1121, `troubleSheet`:1127, `doImport`:1140
+`t`:391, `es`:396, `esc`:397, `uriPath`:400, `loadHost`:404, `ensureHost`:412, `host`:423, `canRead`:434, `readDir`:436, `stat`:442, `fileUrl`:447, `ext`:453, `read`:458, `saveF`:461, `saveL`:462, `saveC`:463, `coll`:464, `collsOf`:465, `scan`:467, `loose`:484, `load`:495, `demo`:518, `demoLib`:524, `$`:536, `el`:537, `sec`:538, `shown`:552, `cacheDir`:571, `keyOf`:580, `cachedThumb`:586, `saveThumb`:592, `giveUp`:598, `shrink`:602, `paintThumb`:612, `draw`:625, `pump`:658, `enqueue`:675, `sweep`:685, `paintProgress`:690, `keep`:714, `thumb`:716, `paint`:743, `paintFolders`:818, `clearSel`:837, `paintHead`:841, `paintBar`:848, `toast`:871, `addFolder`:881, `frow`:893, `addFiles`:908, `paintSheet`:923, `sheet`:948, `reveal`:956, `isPath`:985, `pathsIn`:987, `nameOf`:997, `harvest`:1002, `fragments`:1023, `parseGroups`:1046, `candidates`:1067, `sniff`:1098, `take`:1113, `tryStore`:1126, `pickStore`:1139, `importGroups`:1147, `paintPick`:1169, `pick`:1181, `preview`:1188, `paintMute`:1234, `shut`:1241, `report`:1251, `paintDetail`:1267, `listSheet`:1288, `detail`:1292, `troubleSheet`:1298, `doImport`:1311
 
 ## shelf/host/shelf.jsx (259 lines, 0 symbols)
 

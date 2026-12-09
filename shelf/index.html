@@ -20,7 +20,8 @@ body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 #top{position:sticky;top:0;z-index:12;padding:12px 16px 10px;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(16px) saturate(170%);-webkit-backdrop-filter:blur(16px) saturate(170%);box-shadow:0 10px 14px -12px rgba(0,0,0,.12)}
 #wrap{max-width:720px;margin:0 auto}
 header{display:flex;align-items:center;gap:10px}
-h1{flex:1;font-size:22px;font-weight:800;letter-spacing:-.03em;margin:0;display:flex;align-items:baseline;gap:8px;min-width:0}
+h1{flex:1;font-size:22px;font-weight:800;letter-spacing:-.03em;margin:0;display:flex;align-items:baseline;gap:8px;min-width:0;overflow:hidden}
+#ttl{flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 h1 b{font-size:13px;font-weight:700;color:var(--s);letter-spacing:0;white-space:nowrap}
 .rb{width:34px;height:34px;border-radius:50%;background:var(--fl);display:grid;place-items:center;color:var(--s2);flex:none;transition:transform .25s var(--spring),background .2s}
 .rb:active{transform:scale(.9)}
@@ -41,7 +42,7 @@ h1 b{font-size:13px;font-weight:700;color:var(--s);letter-spacing:0;white-space:
 /* grid */
 #scroll{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;display:flex;flex-direction:column}
 #scroll::-webkit-scrollbar{display:none}
-#body{flex:1;max-width:720px;width:100%;margin:0 auto;padding:4px 16px 120px;display:flex;flex-direction:column}
+#body{flex:1;max-width:720px;width:100%;margin:0 auto;padding:4px 16px calc(26px + var(--barh,0px) + var(--progh,0px) + env(safe-area-inset-bottom));display:flex;flex-direction:column}
 #state{flex:1;display:flex}
 #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(102px,1fr));gap:10px}
 .tile{position:relative;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;text-align:start;border-radius:16px;transition:transform .22s var(--spring)}
@@ -186,12 +187,34 @@ h1 b.hot{color:var(--a)}
  box-shadow:0 6px 18px color-mix(in srgb,var(--a) 30%,transparent);transition:transform .25s var(--spring)}
 #pvimp:active{transform:scale(.97)}
 
+/* making previews */
+#prog{position:fixed;inset-inline:0;inset-block-end:var(--barh,0px);z-index:18;padding:0 16px calc(10px + env(safe-area-inset-bottom));
+ pointer-events:none;transform:translateY(130%);transition:transform .4s var(--soft-spring)}
+#prog.o{transform:none}
+#prog>div{max-width:720px;margin:0 auto;background:var(--gs);backdrop-filter:blur(22px) saturate(180%);
+ -webkit-backdrop-filter:blur(22px) saturate(180%);border-radius:16px;padding:10px 13px 11px;
+ box-shadow:var(--sh)}
+#prog .track{height:5px;border-radius:5px;background:var(--fl2);overflow:hidden}
+#prog .track i{display:block;height:100%;width:0;border-radius:5px;background:var(--a);
+ transition:width .35s var(--ease-out)}
+#prog span{display:block;margin-top:7px;font-size:11.5px;font-weight:700;color:var(--s2);
+ text-align:center;font-variant-numeric:tabular-nums}
+
 /* toast */
 #toast{position:fixed;inset-inline:0;inset-block-end:0;z-index:45;display:flex;justify-content:center;padding:0 16px calc(20px + env(safe-area-inset-bottom));pointer-events:none}
 #toast span{max-width:100%;padding:11px 17px;border-radius:15px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;background:var(--t);color:var(--bg);font-size:14px;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.25);opacity:0;transform:translateY(14px) scale(.96);transition:opacity .25s,transform .35s var(--spring)}
 #toast.o span{opacity:1;transform:none}
 #toast.bad span{background:var(--r);color:#fff}
 #toast.tap span{pointer-events:auto;cursor:pointer}
+/* A docked panel can be 260px wide. Nothing in the header may run under the round
+   buttons, and the mode labels must stay whole words - so the count steps aside
+   (the import button already says how many) and the switch takes a line of its own. */
+@media (max-width:359px){
+ h1 b{display:none}
+ #barn{display:none}
+ #bar .row{flex-wrap:wrap}
+ #bar .seg{order:-1;flex:none;width:100%}
+}
 </style>
 </head>
 <body>
@@ -219,6 +242,8 @@ h1 b.hot{color:var(--a)}
   </div></div>
   <div id="body"><div id="grid"></div><div id="state"></div></div>
 </div>
+
+<div id="prog"><div><div class="track"><i></i></div><span></span></div></div>
 
 <div id="bar"><div id="wrapbar">
   <p id="barn"></p>
@@ -303,7 +328,7 @@ const WORDS={
   pick:'בחירת תיקייה',
   none:'לא נמצאו קליפים',noneWhy:'התיקייה קיימת אבל אין בה סרטונים או תמונות שאפשר לייבא.',
   noHits:'אין התאמה',noHitsWhy:n=>'אף אחד מ-'+n+' הקליפים לא מתאים לחיפוש הזה.',
-  loading:'קורא את התיקיות…',sel:n=>n+' נבחרו',clear:'ניקוי',hint:'תלחץ על הקליפים שאתה רוצה, ואז על ייבוא.',
+  loading:'קורא את התיקיות…',making:'מכין תצוגות',madeAll:'התצוגות מוכנות',sel:n=>n+' נבחרו',clear:'ניקוי',hint:'תלחץ על הקליפים שאתה רוצה, ואז על ייבוא.',
   project:'לפרויקט',place:'לטיימליין',placeAE:'לקומפוזיציה',
   imp:n=>'ייבוא '+n,impOne:'ייבוא',
   barn:{project:'הקליפים ייכנסו לפרויקט, בתוך תיקייה בשם Shelf.',place:'הקליפים ייכנסו לפרויקט וגם יונחו בטיימליין, במקום שהסמן נמצא בו.',placeAE:'הקליפים ייכנסו לפרויקט וגם יונחו בקומפוזיציה הפתוחה, במקום שהסמן נמצא בו.'},
@@ -345,7 +370,7 @@ const WORDS={
   pick:'Choose a folder',
   none:'No clips found',noneWhy:'The folder is there, but it holds no video or image Shelf can import.',
   noHits:'Nothing matches',noHitsWhy:n=>'None of your '+n+' clips match that search.',
-  loading:'Reading your folders…',sel:n=>n+' selected',clear:'Clear',hint:'Tap the ones you want, then Import.',
+  loading:'Reading your folders…',making:'Making previews',madeAll:'Previews ready',sel:n=>n+' selected',clear:'Clear',hint:'Tap the ones you want, then Import.',
   project:'To project',place:'To timeline',placeAE:'To comp',
   imp:n=>'Import '+n,impOne:'Import',
   barn:{project:'Clips land in the project, inside a bin called Shelf.',place:'Clips land in the project and on the timeline, where the playhead is.',placeAE:'Clips land in the project and in the open comp, where the playhead is.'},
@@ -482,8 +507,9 @@ function load(){
     const have=new Set(out.map(c=>c.path));
     for(const c of loose())if(!have.has(c.path))out.push(c);
     out.sort((a,b)=>b.time-a.time||a.name.localeCompare(b.name));
-    LIB=out;LOADING=false;DEMO=false;
+    LIB=out;LOADING=false;DEMO=false;SWEPT=false;
     paint();
+    setTimeout(sweep,400);   // let the visible ones go first
     if(gone.length)toast(t('goneFolder')+' · '+gone.join(', '),true);
   },16);
 }
@@ -532,6 +558,146 @@ function shown(){
   return v;
 }
 
+/*  A thumbnail is a decoded frame, and decoding four hundred of them every time the panel opens
+ *  is most of the waiting. So each one is drawn once, written to disk as a small JPEG, and read
+ *  from there afterwards. The key carries the file's time and size, so a re-edited clip gets a
+ *  new frame rather than the old one.
+ */
+const THUMB=320;
+let CDIR=null,QUEUE=[],BUSY=0,DONE=0,TOTAL=0,SWEPT=false;
+const NOPE=new Set(read('shelfNoThumb','[]'));       // what this machine cannot decode
+const META=read('shelfMeta','{}');                   // durations, which the cached frame loses
+
+function cacheDir(){
+  if(CDIR!==null)return CDIR;
+  CDIR='';
+  const base=((typeof process!=='undefined'&&process.env&&process.env.APPDATA)||'').replace(/\\/g,'/');
+  if(base&&FS){
+    try{FS.mkdirSync(base+'/Shelf/thumbs',{recursive:true});CDIR=base+'/Shelf/thumbs'}catch(e){}
+  }
+  return CDIR;
+}
+function keyOf(c){
+  const s=c.path+'|'+Math.round(c.time||0)+'|'+(c.size||0);
+  let h=2166136261;
+  for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}
+  return (h>>>0).toString(36)+s.length.toString(36);
+}
+function cachedThumb(c){
+  const d=cacheDir();
+  if(!d)return'';
+  const p=d+'/'+keyOf(c)+'.jpg';
+  try{return FS.existsSync(p)?p:''}catch(e){return''}
+}
+function saveThumb(c,dataUrl,dur){
+  const d=cacheDir();
+  if(dur){META[keyOf(c)]=dur;localStorage.setItem('shelfMeta',JSON.stringify(META))}
+  if(!d||!dataUrl)return;
+  try{FS.writeFileSync(d+'/'+keyOf(c)+'.jpg',Buffer.from(dataUrl.slice(dataUrl.indexOf(',')+1),'base64'))}catch(e){}
+}
+function giveUp(c){
+  NOPE.add(keyOf(c));
+  localStorage.setItem('shelfNoThumb',JSON.stringify([...NOPE].slice(-4000)));
+}
+function shrink(el,w,h){
+  if(!w||!h)return'';
+  const s=Math.min(1,THUMB/Math.max(w,h));
+  const cv=document.createElement('canvas');
+  cv.width=Math.max(1,Math.round(w*s));cv.height=Math.max(1,Math.round(h*s));
+  try{
+    cv.getContext('2d').drawImage(el,0,0,cv.width,cv.height);
+    return cv.toDataURL('image/jpeg',0.72);
+  }catch(e){return''}            // a tainted canvas: fall back to showing the file itself
+}
+function paintThumb(box,src,c,dur){
+  if(!box||!box.isConnected)return;
+  const img=new Image();
+  img.onload=()=>{
+    if(!box.isConnected)return;
+    keep(box);box.prepend(img);
+    const d=dur||META[keyOf(c)];
+    if(c.kind==='image')box.appendChild(el('<span class="tag">'+c.ext+'</span>'));
+    else if(d)box.appendChild(el('<span class="dur">'+sec(d)+'</span>'));
+  };
+  img.src=src;
+}
+
+function draw(c){
+  return new Promise(done=>{
+    const url=fileUrl(c.path);
+    if(c.kind==='image'){
+      const img=new Image();
+      img.onload=()=>done({data:shrink(img,img.naturalWidth,img.naturalHeight)});
+      img.onerror=()=>done({data:''});
+      img.src=url;
+      return;
+    }
+    const v=document.createElement('video');
+    v.muted=true;v.preload='auto';v.playsInline=true;
+    let over=false;
+    const end=r=>{
+      if(over)return;
+      over=true;clearTimeout(timer);
+      try{v.removeAttribute('src');v.load()}catch(e){}
+      done(r);
+    };
+    const timer=setTimeout(()=>end({data:''}),15000);
+    v.onerror=()=>end({data:''});
+    v.onloadedmetadata=()=>{
+      // a second in, unless the clip is shorter than that: black frames help nobody
+      const want=isFinite(v.duration)&&v.duration?Math.min(1,v.duration*0.25):0;
+      if(Math.abs(v.currentTime-want)<0.05)v.onseeked();
+      else{try{v.currentTime=want}catch(e){v.onseeked()}}
+    };
+    v.onseeked=()=>end({data:shrink(v,v.videoWidth,v.videoHeight),
+                        dur:isFinite(v.duration)?v.duration:0});
+    v.src=url;
+  });
+}
+
+function pump(){
+  paintProgress();
+  while(BUSY<2&&QUEUE.length){
+    const job=QUEUE.shift();
+    BUSY++;
+    draw(job.c).then(r=>{
+      if(r.data){saveThumb(job.c,r.data,r.dur);paintThumb(job.box,r.data,job.c,r.dur)}
+      else giveUp(job.c);
+      BUSY--;DONE++;
+      pump();
+    });
+  }
+  if(!BUSY&&!QUEUE.length&&TOTAL){
+    DONE=0;TOTAL=0;
+    paintProgress();
+  }
+}
+function enqueue(c,box,first){
+  if(c.demo||NOPE.has(keyOf(c)))return false;
+  const at=QUEUE.findIndex(j=>j.c.path===c.path);
+  if(at>=0){ if(box)QUEUE[at].box=box; return true }
+  TOTAL++;
+  if(first)QUEUE.unshift({c:c,box:box});else QUEUE.push({c:c,box:box});
+  pump();
+  return true;
+}
+/* Fill the rest in the background, so the next time the panel opens there is nothing to wait for. */
+function sweep(){
+  if(SWEPT||!cacheDir())return;
+  SWEPT=true;
+  for(const c of LIB)if(!c.demo&&!cachedThumb(c))enqueue(c,null,false);
+}
+function paintProgress(){
+  const bar=$('#prog'),R=document.documentElement;
+  if(!TOTAL){bar.classList.remove('o');R.style.setProperty('--progh','0px');return}
+  const pct=Math.min(99,Math.round(DONE/TOTAL*100));
+  bar.classList.add('o');
+  bar.querySelector('i').style.width=pct+'%';
+  bar.querySelector('span').textContent=t('making')+' · '+pct+'% · '+DONE+'/'+TOTAL;
+  // the last row of clips has to clear both bars, whatever height they came out
+  requestAnimationFrame(()=>R.style.setProperty('--progh',bar.offsetHeight+'px'));
+}
+
 const seen=new WeakMap();
 const watch=new IntersectionObserver(es=>{
   for(const e of es){
@@ -554,22 +720,24 @@ function thumb(box,c){
     if(c.dur)box.appendChild(el('<span class="dur">'+sec(c.dur)+'</span>'));
     return;
   }
-  const url=fileUrl(c.path);
+  const hit=cachedThumb(c);
+  if(hit){paintThumb(box,fileUrl(hit),c);return}
+  if(enqueue(c,box,true))return;            // being drawn now, at the front of the queue
+
+  /* No cache to write to, or this machine could not decode it: show the file itself. A media
+     fragment gives a real frame with no canvas, so nothing decodes a whole file. */
   if(c.kind==='image'){
     const img=new Image();
     img.onload=()=>{keep(box);box.prepend(img);box.appendChild(el('<span class="tag">'+c.ext+'</span>'))};
-    img.onerror=()=>{};
-    img.src=url;
+    img.src=fileUrl(c.path);
     return;
   }
-  /* A media fragment gives a real frame with no canvas, so nothing can taint and nothing decodes
-     a whole file: the browser fetches just enough to show one second in. */
   const v=document.createElement('video');
   v.muted=true;v.preload='metadata';v.playsInline=true;
   v.onloadeddata=()=>{keep(box);box.prepend(v);
     if(v.duration&&isFinite(v.duration))box.appendChild(el('<span class="dur">'+sec(v.duration)+'</span>'))};
   v.onerror=()=>{box.appendChild(el('<span class="tag">'+c.ext+'</span>'))};
-  v.src=url+'#t=1';
+  v.src=fileUrl(c.path)+'#t=1';
 }
 
 function paint(){
@@ -680,6 +848,9 @@ function paintHead(){
 function paintBar(){
   paintHead();
   const n=SEL.size,bar=$('#bar');
+  // the progress bar sits on top of this one, so it has to know how tall this one ended up
+  requestAnimationFrame(()=>document.documentElement.style.setProperty(
+    '--barh',(n?bar.offsetHeight:0)+'px'));
   bar.classList.toggle('o',n>0);
   const imp=$('#imp');
   imp.textContent=n>1?t('imp',n):t('impOne');

@@ -85,6 +85,20 @@ Whole folders — sub-folders too, four levels deep — and single videos you ad
 Images: `png jpg jpeg webp gif bmp tif tiff heic avif`. It skips hidden files, Adobe's auto-save
 and preview folders, and images under 9 KB, which are almost always sidecar thumbnails.
 
+## Previews, and the bar at the bottom
+
+The first time Shelf sees a clip it decodes one frame about a quarter of the way in, shrinks it
+to 320px and writes it to `%APPDATA%\Shelf\thumbs` as a small jpeg. Every time after that it
+reads the jpeg, so a folder of 400 clips is instant on the second open.
+
+Building them happens in the background, two at a time, so the panel stays usable. While it runs
+a bar sits at the bottom with the count and the percentage — `Making previews · 36% · 148/412`.
+It disappears on its own when the queue drains, and the clips you are actually looking at jump
+the queue, so the top of the list fills in first.
+
+A clip Windows cannot decode is remembered as such and is not tried again; it keeps a plain icon
+and its name. Deleting `%APPDATA%\Shelf\thumbs` makes Shelf build them all again.
+
 ## Why clicking and not dragging
 
 After Effects accepts no drag out of a CEP panel — Adobe never built that API, and no panel in
