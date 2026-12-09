@@ -75,13 +75,16 @@ h1 b{font-size:13px;font-weight:700;color:var(--s);letter-spacing:0;white-space:
 #sheet h2{font-size:18px;font-weight:800;letter-spacing:-.02em;margin:0 0 3px}
 #sheet p.why{font-size:13px;font-weight:600;color:var(--s);margin:0 0 14px;line-height:1.45}
 .frow{display:flex;align-items:center;gap:11px;padding:11px 0;border-block-start:1px solid var(--hr)}
-.frow .fi{width:34px;height:34px;border-radius:11px;background:var(--fl);display:grid;place-items:center;color:var(--s);flex:none}
-.frow .fc{flex:1;min-width:0;display:block}
-.frow .fn,.frow .fp{display:block}
+.frow .fi,.crow .fi{width:34px;height:34px;border-radius:11px;background:var(--fl);display:grid;place-items:center;color:var(--s);flex:none}
+.frow .fc,.crow .fc{flex:1;min-width:0;display:block}
+.frow .fn,.frow .fp,.crow .fn,.crow .fp{display:block}
 .frow .fn{font-size:14.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .frow .fp{font-size:11.5px;font-weight:600;color:var(--s);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:ltr;text-align:start;margin-top:1px}
 :root[dir=rtl] .frow .fp{text-align:end}
+.crow .fp{direction:inherit}
 .frow .fx{width:30px;height:30px;border-radius:50%;background:var(--fl);display:grid;place-items:center;color:var(--s);flex:none}
+.two{display:flex;gap:9px}
+.two .wide{flex:1;min-width:0}
 .wide{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:16px;padding:13px;border-radius:16px;background:var(--fl);font-size:15px;font-weight:800;color:var(--t);transition:transform .25s var(--spring)}
 .wide:active{transform:scale(.97)}
 .wide.pri{background:var(--a);color:#fff}
@@ -100,8 +103,66 @@ h1 b{font-size:13px;font-weight:700;color:var(--s);letter-spacing:0;white-space:
 #imp[disabled]{opacity:.5;cursor:default}#imp[disabled]:active{transform:none}
 #barn{font-size:11.5px;font-weight:600;color:var(--s);margin:0 4px 9px;text-align:center;line-height:1.35}
 
+/* clear-selection + group chips */
+h1 b.hot{color:var(--a)}
+.rb.clr{width:30px;height:30px;background:var(--a);color:#fff}
+.chip{display:inline-flex;align-items:center;gap:5px}
+.chip svg{flex:none;opacity:.75}
+.chip.on svg{opacity:1}
+.chip span{overflow:hidden;text-overflow:ellipsis}
+.gl{font-size:11.5px;font-weight:800;color:var(--s);text-transform:uppercase;letter-spacing:.05em;margin:16px 2px 2px}
+.gl:first-child{margin-top:4px}
+
+/* preview badge on a tile */
+.tile .th{width:100%;padding:0;border:0;background:var(--tile)}
+.pb{position:absolute;inset-block-start:5px;inset-inline-start:5px;width:25px;height:25px;border-radius:50%;
+ background:rgba(0,0,0,.5);color:#fff;display:grid;place-items:center;opacity:.6;transition:opacity .2s,transform .25s var(--spring);padding-inline-start:2px}
+.tile:hover .pb,.tile.sel .pb{opacity:1}
+.pb:active{transform:scale(.88)}
+@media(hover:none){.pb{opacity:.85}}
+
+/* group picker */
+#pick{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;justify-content:flex-end;background:rgba(0,0,0,.4);opacity:0;transition:opacity .3s}
+#pick.o{opacity:1}
+#pick>div{background:var(--sheet);border-radius:26px 26px 0 0;padding:18px 18px 22px;max-height:82%;overflow-y:auto;scrollbar-width:none;transform:translateY(100%);transition:transform .4s var(--ease-out)}
+#pick.o>div{transform:none}
+#pick h2{font-size:18px;font-weight:800;letter-spacing:-.02em;margin:0 0 3px}
+.crow{display:flex;align-items:center;gap:11px;padding:11px 0;border-block-start:1px solid var(--hr);width:100%;text-align:start;transition:opacity .2s}
+.crow:active{opacity:.55}
+.newc{display:flex;gap:8px;margin-top:14px}
+.newc input{flex:1;min-width:0;background:var(--fl);border:0;outline:0;border-radius:14px;padding:0 14px;height:44px;font:700 15px/1 inherit;color:var(--t)}
+.newc input::placeholder{color:var(--s);font-weight:600}
+.newc button{flex:none;padding:0 18px;height:44px;border-radius:14px;background:var(--a);color:#fff;font-size:14.5px;font-weight:800}
+
+/* preview */
+#prev{position:fixed;inset:0;z-index:35;background:var(--bg);display:flex;flex-direction:column;
+ padding:12px 16px calc(14px + env(safe-area-inset-bottom));opacity:0;transform:scale(.98);transition:opacity .25s,transform .3s var(--ease-out)}
+#prev.o{opacity:1;transform:none}
+.pvtop{display:flex;align-items:flex-start;gap:10px;margin-bottom:11px}
+.pvtop .pvc{flex:1;min-width:0}
+.pvi{flex:none;font-size:11.5px;font-weight:800;color:var(--s);background:var(--fl);padding:5px 9px;border-radius:9px;direction:ltr;font-variant-numeric:tabular-nums;margin-block-start:3px}
+.pvn{font-size:16px;font-weight:800;letter-spacing:-.02em;word-break:break-word}
+.pvp{font-size:11.5px;font-weight:600;color:var(--s);direction:ltr;text-align:start;margin-top:3px;word-break:break-all}
+:root[dir=rtl] .pvp{text-align:end}
+.pvm{flex:1;min-height:0;display:grid;place-items:center;background:#000;border-radius:20px;overflow:hidden}
+.pvm video,.pvm img{max-width:100%;max-height:100%;display:block}
+.pvdemo{width:100%;height:100%;display:grid;place-items:center;color:rgba(255,255,255,.5)}
+.pverr{color:var(--s);font-size:13.5px;font-weight:600;padding:20px;text-align:center;margin:0}
+.pvtags{margin-top:12px}
+.tl{font-size:11px;font-weight:800;color:var(--s);text-transform:uppercase;letter-spacing:.05em;margin:0 2px 7px}
+.tl span{text-transform:none;letter-spacing:0;font-weight:600;opacity:.75}
+.trow{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;padding:1px 0}
+.trow::-webkit-scrollbar{display:none}
+.trow .chip{flex:none;max-width:170px}
+.pvbar{display:flex;align-items:center;gap:10px;margin-top:14px}
+.rb.big{width:44px;height:44px}
+.rb.big[disabled]{opacity:.3;cursor:default}
+#pvimp{flex:1;padding:13px;border-radius:15px;background:var(--a);color:#fff;font-size:15px;font-weight:800;
+ box-shadow:0 6px 18px color-mix(in srgb,var(--a) 30%,transparent);transition:transform .25s var(--spring)}
+#pvimp:active{transform:scale(.97)}
+
 /* toast */
-#toast{position:fixed;inset-inline:0;inset-block-end:0;z-index:40;display:flex;justify-content:center;padding:0 16px calc(20px + env(safe-area-inset-bottom));pointer-events:none}
+#toast{position:fixed;inset-inline:0;inset-block-end:0;z-index:45;display:flex;justify-content:center;padding:0 16px calc(20px + env(safe-area-inset-bottom));pointer-events:none}
 #toast span{max-width:100%;padding:11px 17px;border-radius:15px;background:var(--t);color:var(--bg);font-size:14px;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.25);opacity:0;transform:translateY(14px) scale(.96);transition:opacity .25s,transform .35s var(--spring)}
 #toast.o span{opacity:1;transform:none}
 #toast.bad span{background:var(--r);color:#fff}
@@ -112,6 +173,9 @@ h1 b{font-size:13px;font-weight:700;color:var(--s);letter-spacing:0;white-space:
   <div id="top"><div id="wrap">
     <header>
       <h1><span id="ttl">Shelf</span><b id="cnt"></b></h1>
+      <button class="rb clr" id="bclr" hidden title="">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
       <button class="rb" id="bl" title="Language">עב</button>
       <button class="rb" id="brf" title="Refresh">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg>
@@ -134,6 +198,7 @@ h1 b{font-size:13px;font-weight:700;color:var(--s);letter-spacing:0;white-space:
   <p id="barn"></p>
   <div class="row">
   <div class="seg" id="seg"><i></i><button data-v="project"></button><button data-v="place"></button></div>
+  <button class="rb big" id="badd" title=""></button>
   <button id="imp"></button>
   </div>
 </div></div>
@@ -141,9 +206,31 @@ h1 b{font-size:13px;font-weight:700;color:var(--s);letter-spacing:0;white-space:
 <div id="sheet" hidden><div>
   <h2 id="sh2"></h2><p class="why" id="shp"></p>
   <div id="flist"></div>
-  <button class="wide pri" id="addf"></button>
+  <div class="two"><button class="wide pri" id="addf"></button><button class="wide" id="addfl"></button></div>
   <button class="wide" id="shut"></button>
 </div></div>
+
+<div id="pick" hidden><div>
+  <h2 id="pk2"></h2><p class="why" id="pkp"></p>
+  <div id="plist"></div>
+  <div class="newc"><input id="pkn" type="text" autocomplete="off" spellcheck="false" maxlength="40"><button id="pkgo"></button></div>
+  <button class="wide" id="pkx"></button>
+</div></div>
+
+<div id="prev" hidden>
+  <div class="pvtop">
+    <div class="pvc"><div class="pvn" id="pvn"></div><div class="pvp" id="pvp"></div></div>
+    <span class="pvi" id="pvi"></span>
+    <button class="rb" id="pvx" title=""><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </div>
+  <div class="pvm" id="pvm"></div>
+  <div class="pvtags" id="pvtags"></div>
+  <div class="pvbar">
+    <button class="rb big" id="pvprev" title=""><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 8 12l7 7"/></svg></button>
+    <button id="pvimp"></button>
+    <button class="rb big" id="pvnext" title=""><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></button>
+  </div>
+</div>
 
 <div id="toast"><span></span></div>
 
@@ -152,14 +239,22 @@ h1 b{font-size:13px;font-weight:700;color:var(--s);letter-spacing:0;white-space:
 /* ---------- words ---------- */
 const WORDS={
  he:{dir:'rtl',name:'מדף',search:'חיפוש בבירולים',clips:n=>n===1?'קליפ אחד':n+' קליפים',
-  of:(n,m)=>n+' מתוך '+m, folders:'תיקיות הבירולים',
-  foldersWhy:'כל סרטון ותמונה בתיקיות האלה מופיעים ברשימה. התיקיות נשמרות, גם אחרי שסוגרים את אפטר אפקט.',
-  add:'הוספת תיקייה',close:'סגירה',remove:'הסרה',
+  of:(n,m)=>n+' מתוך '+m, boxTitle:'תיקיות הבירולים',
+  foldersWhy:'מכאן מורכבת הרשימה: תיקיות שלמות, קבצים בודדים, והקבוצות שאתה מסדר בהן את הקליפים. הכול נשמר, גם אחרי שסוגרים את אפטר אפקט.',
+  add:'הוספת תיקייה',addFiles:'הוספת סרטונים',close:'סגירה',remove:'הסרה',
+  sources:'מאיפה הקליפים',folders:'תיקיות',loose:'קבצים בודדים',colls:'הקבוצות שלי',
+  collsWhy:'קבוצה היא רשימה בשם שלך. אותו קליף יכול להיות בכמה קבוצות, והקבצים עצמם לא זזים בדיסק.',
+  newColl:'קבוצה חדשה',collName:'שם הקבוצה',addTo:'הוספה לקבוצה',create:'יצירה',
+  inColl:n=>n+(n===1?' קליף':' קליפים'),added:(n,c)=>n+' נוספו ל'+c,removedFrom:c=>'הוסר מ'+c,
+  emptyColl:'הקבוצה ריקה',emptyCollWhy:c=>'עוד לא הוספת קליפים ל'+c+'. תסמן קליפים ותלחץ על הפלוס.',
+  delColl:c=>'למחוק את '+c+'? הקבצים עצמם לא ייעלמו.',
+  prev:'הקודם',next:'הבא',play:'תצוגה מקדימה',noPlay:'אי אפשר לנגן את הפורמט הזה כאן. הייבוא עובד רגיל.',
+  inGroups:'בקבוצות',tapColl:'תלחץ כדי להוסיף או להוריד',
   empty:'אין עדיין תיקיית בירולים',emptyWhy:'תבחר את התיקייה שבה הבירולים שלך שמורים, והם יופיעו כאן. אפשר להוסיף כמה תיקיות שרוצים.',
   pick:'בחירת תיקייה',
   none:'לא נמצאו קליפים',noneWhy:'התיקייה קיימת אבל אין בה סרטונים או תמונות שאפשר לייבא.',
   noHits:'אין התאמה',noHitsWhy:n=>'אף אחד מ-'+n+' הקליפים לא מתאים לחיפוש הזה.',
-  loading:'קורא את התיקיות…',hint:'תלחץ על הקליפים שאתה רוצה, ואז על ייבוא.',
+  loading:'קורא את התיקיות…',sel:n=>n+' נבחרו',clear:'ניקוי',hint:'תלחץ על הקליפים שאתה רוצה, ואז על ייבוא.',
   project:'לפרויקט',place:'לטיימליין',placeAE:'לקומפוזיציה',
   imp:n=>'ייבוא '+n,impOne:'ייבוא',
   barn:{project:'הקליפים ייכנסו לפרויקט, בתוך תיקייה בשם Shelf.',place:'הקליפים ייכנסו לפרויקט וגם יונחו בטיימליין, במקום שהסמן נמצא בו.',placeAE:'הקליפים ייכנסו לפרויקט וגם יונחו בקומפוזיציה הפתוחה, במקום שהסמן נמצא בו.'},
@@ -167,14 +262,22 @@ const WORDS={
   demo:'תצוגה לדוגמה — מריצים את זה מתוך אפטר אפקט או פרימייר כדי לראות את הבירולים שלך.',
   done:s=>'יובאו '+s,failed:'הייבוא נכשל',gone:'התיקייה לא נמצאת יותר',all:'הכול'},
  en:{dir:'ltr',name:'Shelf',search:'Search your b-roll',clips:n=>n===1?'1 clip':n+' clips',
-  of:(n,m)=>n+' of '+m, folders:'B-roll folders',
-  foldersWhy:'Every video and image in these folders shows up in the list. They are remembered, so they are still here next time you open After Effects.',
-  add:'Add a folder',close:'Close',remove:'Remove',
+  of:(n,m)=>n+' of '+m, boxTitle:'B-roll folders',
+  foldersWhy:'What the list is made of: whole folders, single files, and the groups you sort clips into. All of it is remembered, so it is still here next time you open After Effects.',
+  add:'Add a folder',addFiles:'Add videos',close:'Close',remove:'Remove',
+  sources:'Where the clips come from',folders:'Folders',loose:'Single files',colls:'Your groups',
+  collsWhy:'A group is a list with a name you chose. One clip can sit in several groups, and nothing moves on disk.',
+  newColl:'New group',collName:'Group name',addTo:'Add to a group',create:'Create',
+  inColl:n=>n+(n===1?' clip':' clips'),added:(n,c)=>n+' added to '+c,removedFrom:c=>'Removed from '+c,
+  emptyColl:'This group is empty',emptyCollWhy:c=>'Nothing in '+c+' yet. Select some clips and press the plus.',
+  delColl:c=>'Delete '+c+'? The files themselves stay where they are.',
+  prev:'Previous',next:'Next',play:'Preview',noPlay:'This format will not play here. Importing still works.',
+  inGroups:'In groups',tapColl:'Tap to add or remove',
   empty:'No b-roll folder yet',emptyWhy:'Point Shelf at the folder your b-roll lives in and it shows up here. You can add as many folders as you like.',
   pick:'Choose a folder',
   none:'No clips found',noneWhy:'The folder is there, but it holds no video or image Shelf can import.',
   noHits:'Nothing matches',noHitsWhy:n=>'None of your '+n+' clips match that search.',
-  loading:'Reading your folders…',hint:'Tap the ones you want, then Import.',
+  loading:'Reading your folders…',sel:n=>n+' selected',clear:'Clear',hint:'Tap the ones you want, then Import.',
   project:'To project',place:'To timeline',placeAE:'To comp',
   imp:n=>'Import '+n,impOne:'Import',
   barn:{project:'Clips land in the project, inside a bin called Shelf.',place:'Clips land in the project and on the timeline, where the playhead is.',placeAE:'Clips land in the project and in the open comp, where the playhead is.'},
@@ -222,10 +325,16 @@ const IMG='png jpg jpeg webp gif bmp tif tiff heic avif'.split(' ');
 const SKIP=new Set(['node_modules','.git','proxies','previews','adobe premiere pro auto-save','after effects auto-save']);
 const ext=n=>{const i=n.lastIndexOf('.');return i<0?'':n.slice(i+1).toLowerCase()};
 
-let FOLDERS=[],LIB=[],SEL=new Set(),FILTER='',PICK='',MODE='project',LOADING=false,DEMO=false;
-try{FOLDERS=JSON.parse(localStorage.getItem('shelfFolders')||'[]')}catch(e){}
+let FOLDERS=[],LOOSE=[],COLLS=[],LIB=[],SEL=new Set(),FILTER='',VIEW={t:'all',k:''},
+    MODE='project',LOADING=false,DEMO=false,PV=-1;
+const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||d)}catch(e){return JSON.parse(d)}};
+FOLDERS=read('shelfFolders','[]');LOOSE=read('shelfFiles','[]');COLLS=read('shelfColls','[]');
 MODE=localStorage.getItem('shelfMode')||'project';
 const saveF=()=>localStorage.setItem('shelfFolders',JSON.stringify(FOLDERS));
+const saveL=()=>localStorage.setItem('shelfFiles',JSON.stringify(LOOSE));
+const saveC=()=>localStorage.setItem('shelfColls',JSON.stringify(COLLS));
+const coll=id=>COLLS.find(c=>c.id===id);
+const collsOf=path=>COLLS.filter(c=>c.paths.indexOf(path)>=0);
 
 function scan(dir,root,out,depth){
   if(depth>4||out.length>4000)return;
@@ -244,9 +353,20 @@ function scan(dir,root,out,depth){
   }
 }
 
+function loose(){
+  const out=[];
+  for(const f of LOOSE){
+    const st=stat(f.path);
+    if(!st&&canRead())continue;                       // deleted since it was added
+    out.push({path:f.path,name:f.name,kind:VID.includes(ext(f.name))?'video':'image',
+      ext:ext(f.name),size:st?st.size:0,time:st?st.time:0,root:'*loose'});
+  }
+  return out;
+}
+
 function load(){
   SEL.clear();
-  if(!FOLDERS.length){LIB=[];DEMO=!CEP;if(DEMO)LIB=demoLib();paint();return}
+  if(!FOLDERS.length&&!LOOSE.length){LIB=[];DEMO=!CEP;if(DEMO)demo();paint();return}
   if(!canRead()){LIB=[];paint();return}
   LOADING=true;paint();
   setTimeout(()=>{
@@ -256,13 +376,22 @@ function load(){
       scan(f.path,f.path,out,0);
       if(out.length===before&&readDir(f.path)===null)gone.push(f.name);
     }
+    const have=new Set(out.map(c=>c.path));
+    for(const c of loose())if(!have.has(c.path))out.push(c);
     out.sort((a,b)=>b.time-a.time||a.name.localeCompare(b.name));
-    LIB=out;LOADING=false;DEMO=false;paint();
+    LIB=out;LOADING=false;DEMO=false;
+    paint();
     if(gone.length)toast(t('gone')+' · '+gone.join(', '),true);
   },16);
 }
 
 /* A believable library when the panel is opened outside Adobe, so the list is never a blank box. */
+function demo(){
+  LIB=demoLib();
+  if(!COLLS.length)COLLS=[{id:'d1',name:LANG==='he'?'פתיחות':'Openers',paths:LIB.slice(0,4).map(c=>c.path)},
+                          {id:'d2',name:LANG==='he'?'עיר בלילה':'City at night',paths:[LIB[5].path,LIB[8].path,LIB[1].path]}];
+}
+
 function demoLib(){
   const names=['city_sunset_4k.mov','street_crowd_02.mp4','coffee_pour_slowmo.mov','desk_typing_closeup.mp4',
    'drone_coastline.mp4','neon_signs_night.mov','rain_window_loop.mp4','forest_light_rays.mov',
@@ -281,12 +410,17 @@ const sec=s=>{if(!s)return'';const m=Math.floor(s/60),x=Math.round(s%60);return 
 const icon={video:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5.5" width="13" height="13" rx="3"/><path d="m15.5 11 5-3v8l-5-3z"/></svg>',
  image:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="3"/><circle cx="8.5" cy="10" r="1.6"/><path d="m4 17 4.6-4.3a2 2 0 0 1 2.7 0L20 20"/></svg>',
  check:'<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4.5 4.5L19 7"/></svg>',
+ tag:'<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12V5a2 2 0 0 1 2-2h7l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.3" fill="currentColor"/></svg>',
+ play:'<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.6v12.8a1 1 0 0 0 1.52.85l10.2-6.4a1 1 0 0 0 0-1.7L9.52 4.75A1 1 0 0 0 8 5.6z"/></svg>',
+ plus:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+ file:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9z"/><path d="M13 3v6h6"/></svg>',
  find:'<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>',
  shelf:'<svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="2.2"/><rect x="3" y="14" width="18" height="6" rx="2.2"/><path d="M8 11v3M16 11v3"/></svg>'};
 
 function shown(){
   let v=LIB;
-  if(PICK)v=v.filter(c=>c.root===PICK);
+  if(VIEW.t==='folder')v=v.filter(c=>c.root===VIEW.k);
+  if(VIEW.t==='coll'){const c=coll(VIEW.k);const set=new Set(c?c.paths:[]);v=v.filter(x=>set.has(x.path))}
   const q=FILTER.trim().toLowerCase();
   if(q){const parts=q.split(/\s+/);v=v.filter(c=>{const h=(c.name+' '+c.path).toLowerCase();return parts.every(p=>h.includes(p))})}
   return v;
@@ -338,14 +472,20 @@ function paint(){
   $('#ttl').textContent=t('name');
   $('#q').placeholder=t('search');
   $('#bl').textContent=LANG==='he'?'EN':'עב';
-  $('#sh2').textContent=t('folders');$('#shp').textContent=t('foldersWhy');
+  $('#sh2').textContent=t('sources');$('#shp').textContent=t('foldersWhy');
+  $('#addfl').textContent=t('addFiles');
+  $('#badd').title=t('addTo');$('#badd').innerHTML=icon.plus;
+  $('#pvx').title=t('close');$('#pvprev').title=t('prev');$('#pvnext').title=t('next');
   $('#addf').textContent=t('add');$('#shut').textContent=t('close');
   const placeKey=HOST==='AEFT'?'placeAE':'place';
   $('#seg').children[1].textContent=t('project');
   $('#seg').children[2].textContent=t(placeKey);
 
   const list=shown();
-  $('#cnt').textContent=LIB.length?(list.length===LIB.length?t('clips',LIB.length):t('of',list.length,LIB.length)):'';
+  $('#cnt').textContent=SEL.size?t('sel',SEL.size)
+    :(LIB.length?(list.length===LIB.length?t('clips',LIB.length):t('of',list.length,LIB.length)):'');
+  $('#cnt').classList.toggle('hot',SEL.size>0);
+  const bc=$('#bclr');bc.hidden=!SEL.size;bc.title=t('clear');
   $('#clr').hidden=!FILTER;
   $('#find').hidden=!LIB.length&&!FILTER;
   paintFolders();
@@ -364,6 +504,12 @@ function paint(){
       '</h2><p>'+t('emptyWhy')+'</p><button class="go" id="first">'+t('pick')+'</button></div>'));
     $('#first').onclick=addFolder;paintBar();return;
   }
+  if(!list.length&&VIEW.t==='coll'){
+    const c=coll(VIEW.k);
+    state.appendChild(el('<div class="state"><div class="ico">'+icon.tag+'</div><h2>'+t('emptyColl')+
+      '</h2><p>'+t('emptyCollWhy',c?c.name:'')+'</p></div>'));
+    paintBar();return;
+  }
   if(!list.length){
     const no=!LIB.length;
     state.appendChild(el('<div class="state"><div class="ico">'+(no?icon.shelf:icon.find)+'</div><h2>'+
@@ -374,12 +520,15 @@ function paint(){
   else if(!localStorage.getItem('shelfTapped'))grid.parentNode.insertBefore(el('<p class="note">'+t('hint')+'</p>'),grid);
   const frag=document.createDocumentFragment();
   for(const c of list){
-    const b=el('<button class="tile'+(SEL.has(c.path)?' sel':'')+'"><span class="th">'+icon[c.kind]+
-      '<span class="ck"><i>'+icon.check+'</i></span></span><span class="tn"></span></button>');
+    const b=el('<div class="tile'+(SEL.has(c.path)?' sel':'')+'"><button class="th">'+icon[c.kind]+
+      '<span class="ck"><i>'+icon.check+'</i></span></button>'+
+      '<button class="pb" title="'+t('play')+'">'+icon.play+'</button>'+
+      '<span class="tn"></span></div>');
     b.querySelector('.tn').textContent=c.name.replace(/\.[^.]+$/,'');
     b.title=c.path;
-    b.onclick=()=>{localStorage.setItem('shelfTapped','1');
+    b.querySelector('.th').onclick=()=>{localStorage.setItem('shelfTapped','1');
       SEL.has(c.path)?SEL.delete(c.path):SEL.add(c.path);b.classList.toggle('sel');paintBar()};
+    b.querySelector('.pb').onclick=e=>{e.stopPropagation();preview(list.indexOf(c))};
     const box=b.querySelector('.th');
     seen.set(box,c);watch.observe(box);
     frag.appendChild(b);
@@ -389,17 +538,37 @@ function paint(){
 }
 
 function paintFolders(){
-  const row=$('#fold');
-  row.hidden=FOLDERS.length<2;
+  const row=$('#fold'),many=FOLDERS.length>1||(FOLDERS.length&&LOOSE.length);
+  row.hidden=!COLLS.length&&!many;
   if(row.hidden){row.innerHTML='';return}
   row.innerHTML='';
-  const mk=(label,val)=>{const c=el('<button class="chip'+(PICK===val?' on':'')+'"></button>');
-    c.textContent=label;c.onclick=()=>{PICK=val;paint()};return c};
-  row.appendChild(mk(t('all'),''));
-  for(const f of FOLDERS)row.appendChild(mk(f.name,f.path));
+  const mk=(label,tp,k,glyph)=>{
+    const on=VIEW.t===tp&&VIEW.k===k;
+    const c=el('<button class="chip'+(on?' on':'')+'">'+(glyph||'')+'<span></span></button>');
+    c.querySelector('span').textContent=label;
+    c.onclick=()=>{VIEW={t:tp,k:k};paint()};
+    return c};
+  row.appendChild(mk(t('all'),'all',''));
+  for(const c of COLLS)row.appendChild(mk(c.name,'coll',c.id,icon.tag));
+  if(many){
+    for(const f of FOLDERS)row.appendChild(mk(f.name,'folder',f.path));
+    if(LOOSE.length)row.appendChild(mk(t('loose'),'folder','*loose'));
+  }
+}
+
+function clearSel(){if(!SEL.size)return;SEL.clear();
+  [...document.querySelectorAll('.tile.sel')].forEach(x=>x.classList.remove('sel'));
+  paintHead();paintBar()}
+
+function paintHead(){
+  $('#cnt').textContent=SEL.size?t('sel',SEL.size)
+    :(LIB.length?(shown().length===LIB.length?t('clips',LIB.length):t('of',shown().length,LIB.length)):'');
+  $('#cnt').classList.toggle('hot',SEL.size>0);
+  $('#bclr').hidden=!SEL.size;
 }
 
 function paintBar(){
+  paintHead();
   const n=SEL.size,bar=$('#bar');
   bar.classList.toggle('o',n>0);
   const imp=$('#imp');
@@ -437,17 +606,53 @@ function addFolder(){
   saveF();PICK='';load();paintSheet();
 }
 
+function frow(ico,name,sub,onX){
+  const r=el('<div class="frow"><span class="fi">'+ico+'</span>'+
+    '<span class="fc"><span class="fn"></span><span class="fp"></span></span>'+
+    '<button class="fx" title="'+t('remove')+'"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>');
+  r.querySelector('.fn').textContent=name;
+  r.querySelector('.fp').textContent=sub;
+  r.querySelector('.fx').onclick=onX;
+  return r;
+}
+
+function addFiles(){
+  if(!CFS||!CFS.showOpenDialogEx){toast(t('noHost'),true);return}
+  let r;
+  try{r=CFS.showOpenDialogEx(true,false,t('addFiles'),null,VID.concat(IMG))}catch(e){toast(t('noHost'),true);return}
+  const got=(r&&r.data)||[];
+  let n=0;
+  for(const raw of got){
+    const path=String(raw).replace(/\\/g,'/');
+    if(LOOSE.some(f=>f.path===path))continue;
+    LOOSE.push({path:path,name:path.split('/').pop()});n++;
+  }
+  if(!n)return;
+  saveL();load();paintSheet();
+}
+
 function paintSheet(){
   const box=$('#flist');box.innerHTML='';
+  const folderIco='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h3.6a2 2 0 0 1 1.4.6L11.4 7H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+  if(COLLS.length){
+    box.appendChild(el('<p class="gl">'+t('colls')+'</p>'));
+    for(const c of COLLS)box.appendChild(frow(icon.tag,c.name,t('inColl',c.paths.length),()=>{
+      if(!confirm(t('delColl',c.name)))return;
+      COLLS=COLLS.filter(x=>x.id!==c.id);saveC();
+      if(VIEW.t==='coll'&&VIEW.k===c.id)VIEW={t:'all',k:''};
+      paint();paintSheet();
+    }));
+  }
+  if(FOLDERS.length)box.appendChild(el('<p class="gl">'+t('folders')+'</p>'));
   for(const f of FOLDERS){
-    const r=el('<div class="frow"><span class="fi"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h3.6a2 2 0 0 1 1.4.6L11.4 7H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span>'+
-      '<span class="fc"><span class="fn"></span><span class="fp"></span></span>'+
-      '<button class="fx" title="'+t('remove')+'"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>');
-    r.querySelector('.fn').textContent=f.name;
-    r.querySelector('.fp').textContent=f.path;
-    r.querySelector('.fx').onclick=()=>{FOLDERS=FOLDERS.filter(x=>x.path!==f.path);saveF();
-      if(PICK===f.path)PICK='';load();paintSheet()};
-    box.appendChild(r);
+    box.appendChild(frow(folderIco,f.name,f.path,()=>{
+      FOLDERS=FOLDERS.filter(x=>x.path!==f.path);saveF();
+      if(VIEW.k===f.path)VIEW={t:'all',k:''};load();paintSheet()}));
+  }
+  if(LOOSE.length){
+    box.appendChild(el('<p class="gl">'+t('loose')+'</p>'));
+    for(const f of LOOSE)box.appendChild(frow(icon.file,f.name,f.path,()=>{
+      LOOSE=LOOSE.filter(x=>x.path!==f.path);saveL();load();paintSheet()}));
   }
 }
 function sheet(open){
@@ -456,8 +661,88 @@ function sheet(open){
   else{s.classList.remove('o');setTimeout(()=>s.hidden=true,320)}
 }
 
-async function doImport(){
-  const paths=[...SEL];
+/* ---------- groups ---------- */
+function addToColl(c,paths){
+  let n=0;
+  for(const p of paths)if(c.paths.indexOf(p)<0){c.paths.push(p);n++}
+  saveC();toast(t('added',n||paths.length,c.name));paint();
+}
+function newColl(name,paths){
+  const c={id:'c'+Date.now().toString(36),name:name,paths:[]};
+  COLLS.push(c);addToColl(c,paths||[]);return c;
+}
+function paintPick(){
+  $('#pk2').textContent=t('addTo');$('#pkp').textContent=t('collsWhy');
+  $('#pkgo').textContent=t('create');$('#pkn').placeholder=t('collName');$('#pkx').textContent=t('close');
+  const box=$('#plist');box.innerHTML='';
+  for(const c of COLLS){
+    const r=el('<button class="crow"><span class="fi">'+icon.tag+'</span><span class="fc"><span class="fn"></span><span class="fp"></span></span></button>');
+    r.querySelector('.fn').textContent=c.name;
+    r.querySelector('.fp').textContent=t('inColl',c.paths.length);
+    r.onclick=()=>{addToColl(c,[...SEL]);pick(false)};
+    box.appendChild(r);
+  }
+}
+function pick(open){
+  const el2=$('#pick');
+  if(open){paintPick();el2.hidden=false;requestAnimationFrame(()=>el2.classList.add('o'))}
+  else{el2.classList.remove('o');$('#pkn').value='';setTimeout(()=>el2.hidden=true,320)}
+}
+
+/* ---------- preview ---------- */
+function preview(i){
+  const list=shown();
+  if(i<0||i>=list.length)return;
+  PV=i;
+  const c=list[i],box=$('#prev');
+  $('#pvn').textContent=c.name;
+  $('#pvp').textContent=c.path;
+  $('#pvi').textContent=(i+1)+' / '+list.length;
+  $('#pvimp').textContent=t('impOne');
+  $('#pvprev').disabled=i<=0;$('#pvnext').disabled=i>=list.length-1;
+  const m=$('#pvm');m.innerHTML='';
+  if(c.demo){
+    m.appendChild(el('<div class="pvdemo" style="background:linear-gradient(145deg,'+c.demo+
+      ',color-mix(in srgb,'+c.demo+' 45%,#111))">'+icon[c.kind]+'</div>'));
+  }else if(c.kind==='image'){
+    const img=new Image();img.src=fileUrl(c.path);m.appendChild(img);
+  }else{
+    const v=document.createElement('video');
+    v.src=fileUrl(c.path);v.controls=true;v.autoplay=true;v.loop=true;v.playsInline=true;
+    v.onerror=()=>{m.innerHTML='<p class="pverr">'+t('noPlay')+'</p>'};
+    m.appendChild(v);
+  }
+  const tags=$('#pvtags');tags.innerHTML='';
+  if(COLLS.length||true){
+    tags.appendChild(el('<p class="tl">'+t('inGroups')+' · <span>'+t('tapColl')+'</span></p>'));
+    const row=el('<div class="trow"></div>');
+    for(const col of COLLS){
+      const inIt=col.paths.indexOf(c.path)>=0;
+      const chip=el('<button class="chip'+(inIt?' on':'')+'">'+icon.tag+'<span></span></button>');
+      chip.querySelector('span').textContent=col.name;
+      chip.onclick=()=>{
+        if(inIt){col.paths=col.paths.filter(x=>x!==c.path);saveC();toast(t('removedFrom',col.name))}
+        else addToColl(col,[c.path]);
+        preview(PV);
+      };
+      row.appendChild(chip);
+    }
+    const mk=el('<button class="chip add">'+icon.plus+'<span>'+t('newColl')+'</span></button>');
+    mk.onclick=()=>{const n=prompt(t('collName'));if(n&&n.trim()){newColl(n.trim(),[c.path]);preview(PV)}};
+    row.appendChild(mk);
+    tags.appendChild(row);
+  }
+  box.hidden=false;requestAnimationFrame(()=>box.classList.add('o'));
+}
+function shut(){
+  const box=$('#prev');box.classList.remove('o');
+  const v=box.querySelector('video');if(v){v.pause();v.removeAttribute('src');v.load()}
+  setTimeout(()=>{box.hidden=true;$('#pvm').innerHTML=''},300);
+  PV=-1;
+}
+
+async function doImport(only){
+  const paths=only?[only]:[...SEL];
   if(!paths.length)return;
   if(!CEP){toast(t('noHost'),true);return}
   const imp=$('#imp');imp.disabled=true;
@@ -465,7 +750,7 @@ async function doImport(){
   const req=JSON.stringify({paths:paths.map(p=>p.replace(/\//g,HOST==='PPRO'?'\\':'/')),place:MODE==='place',bin:'Shelf'});
   const raw=await es('Shelf.importFiles('+JSON.stringify(req)+')');
   let r=null;try{r=JSON.parse(raw)}catch(e){}
-  if(r&&r.ok){SEL.clear();paint();toast(t('done',r.v))}
+  if(r&&r.ok){if(!only)SEL.clear();paint();toast(t('done',r.v))}
   else{imp.disabled=false;toast(t('failed')+((r&&r.v)?' · '+r.v:(raw?' · '+String(raw).slice(0,90):'')),true)}
 }
 
@@ -475,17 +760,36 @@ $('#clr').onclick=()=>{FILTER='';$('#q').value='';paint()};
 $('#bfo').onclick=()=>sheet(true);
 $('#shut').onclick=()=>sheet(false);
 $('#addf').onclick=addFolder;
+$('#addfl').onclick=addFiles;
 $('#sheet').onclick=e=>{if(e.target.id==='sheet')sheet(false)};
 $('#brf').onclick=e=>{const b=e.currentTarget;b.classList.add('on');setTimeout(()=>b.classList.remove('on'),420);load()};
 $('#bl').onclick=()=>{LANG=LANG==='he'?'en':'he';localStorage.setItem('shelfLang',LANG);paint()};
 $('#imp').onclick=doImport;
+$('#bclr').onclick=clearSel;
+$('#badd').onclick=()=>{if(!SEL.size)return;
+  if(!COLLS.length){const n=prompt(t('collName'));if(n&&n.trim()){newColl(n.trim(),[...SEL]);clearSel()}return}
+  pick(true)};
+$('#pkgo').onclick=()=>{const n=$('#pkn').value.trim();if(!n)return;newColl(n,[...SEL]);pick(false)};
+$('#pkn').onkeydown=e=>{if(e.key==='Enter')$('#pkgo').click()};
+$('#pkx').onclick=()=>pick(false);
+$('#pick').onclick=e=>{if(e.target.id==='pick')pick(false)};
+$('#pvx').onclick=shut;
+$('#pvprev').onclick=()=>preview(PV-1);
+$('#pvnext').onclick=()=>preview(PV+1);
+$('#pvimp').onclick=()=>{const c=shown()[PV];if(c)doImport(c.path)};
+/* Tapping the empty space around the clips drops the selection, the way a file manager does. */
+$('#body').onclick=e=>{if(e.target===$('#body')||e.target===$('#grid')||e.target===$('#state'))clearSel()};
+$('#scroll').onclick=e=>{if(e.target===$('#scroll'))clearSel()};
 [...$('#seg').children].forEach(b=>{if(b.tagName==='BUTTON')b.onclick=()=>{MODE=b.dataset.v;
   localStorage.setItem('shelfMode',MODE);paintBar();toast(WORDS[LANG].barn[MODE==='place'&&HOST==='AEFT'?'placeAE':MODE])}});
 addEventListener('resize',paintBar);
 addEventListener('keydown',e=>{
-  if(e.key==='Escape'){if(!$('#sheet').hidden)sheet(false);else if(SEL.size){SEL.clear();paint()}}
+  if(e.key==='Enter'&&SEL.size&&$('#prev').hidden){doImport();return}
+  if(e.key==='Escape'){if(!$('#prev').hidden)shut();else if(!$('#pick').hidden)pick(false);else if(!$('#sheet').hidden)sheet(false);else clearSel()}
   if((e.ctrlKey||e.metaKey)&&e.key==='a'){e.preventDefault();shown().forEach(c=>SEL.add(c.path));paint()}
-  if(e.key==='Enter'&&SEL.size)doImport();
+  if($('#prev').hidden)return;
+  if(e.key==='ArrowRight')preview(PV+(WORDS[LANG].dir==='rtl'?-1:1));
+  if(e.key==='ArrowLeft')preview(PV+(WORDS[LANG].dir==='rtl'?1:-1));
 });
 
 (async()=>{ await host(); paint(); load(); })();

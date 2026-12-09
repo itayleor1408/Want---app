@@ -126,6 +126,11 @@ and calls `Shelf.importFiles` over CEP's `evalScript`. Thumbnails are the real f
 can be tainted by a `file://` source. Tiles load through an `IntersectionObserver`, so a folder of a
 thousand clips costs three screens of decoding.
 
+Disk folders are only one way in. Single files can be added one at a time, and **groups** are
+named lists the user keeps themselves (`shelfColls` in localStorage): a clip can sit in several,
+nothing moves on disk, and a group survives the folder it came from. Clicking ▶ on a tile opens
+the clip full-panel with a real `<video>`, walks the list with ‹ ›, and toggles its groups there.
+
 `host/shelf.jsx` is one script for both hosts. After Effects imports, reuses a clip already in the
 project instead of importing it twice, and adds the layer at `comp.time` inside one undo group;
 Premiere imports into a bin and overwrites onto the top video track at the playhead. After Effects

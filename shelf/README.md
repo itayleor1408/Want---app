@@ -23,8 +23,10 @@ Nothing runs in the background: it is only a panel. No Python, no agent, no acco
 
 | | |
 |---|---|
-| **Folder button** | add a b-roll folder, or remove one. Folders are remembered. |
-| **Tap a clip** | selects it. Tap more for more. |
+| **Folder button** | what the list is made of: whole folders, single videos, and your groups. Add or remove any of them; all of it is remembered. |
+| **Tap a clip** | selects it. Tap more for more. Clear the lot with the green ✕ in the header, by tapping the empty space around the clips, or with `Esc`. |
+| **▶ on a clip** | opens it: plays it right there, with ‹ › to walk the list, the groups it is in, and Import for that one clip. |
+| **＋ in the bar** | puts everything selected into a group. |
 | **To project / To comp** | where the import lands. "To project" only puts it in the project, inside a bin called `Shelf`. "To comp" (After Effects) or "To timeline" (Premiere) also drops it where the playhead is. |
 | **Import** | brings in everything selected, as one undo step. |
 | **Search** | matches the file name and the path, word by word: `drone coast` finds `drone_coastline.mp4`. |
@@ -32,9 +34,22 @@ Nothing runs in the background: it is only a panel. No Python, no agent, no acco
 
 A clip already in the project is reused rather than imported twice.
 
+## Groups
+
+A group is a list with a name you chose — `Openers`, `City at night`, whatever you work in.
+Nothing moves on disk, one clip can sit in several groups, and the groups are chips along the
+top: tap one and the list is only that group.
+
+Two ways in. Select a few clips and press **＋** in the import bar, or open a clip with **▶**
+and tap the group chips under it. Groups are deleted from the folder sheet; deleting one never
+touches the files.
+
+If your b-roll is not in tidy folders, this is the part that replaces them: point Shelf at one
+big messy folder, or add single videos one at a time, and sort them into groups afterwards.
+
 ## What it looks at
 
-Sub-folders too, four levels deep. Video: `mp4 mov m4v avi mkv webm mxf mpg mpeg wmv mts m2ts`.
+Whole folders — sub-folders too, four levels deep — and single videos you add one by one. Video: `mp4 mov m4v avi mkv webm mxf mpg mpeg wmv mts m2ts`.
 Images: `png jpg jpeg webp gif bmp tif tiff heic avif`. It skips hidden files, Adobe's auto-save
 and preview folders, and images under 9 KB, which are almost always sidecar thumbnails.
 
