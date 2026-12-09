@@ -126,6 +126,10 @@ and calls `Shelf.importFiles` over CEP's `evalScript`. Thumbnails are the real f
 can be tainted by a `file://` source. Tiles load through an `IntersectionObserver`, so a folder of a
 thousand clips costs three screens of decoding.
 
+`reveal()` opens Explorer with the file selected, over Node's `child_process` first, CEP's own
+`createProcess` second, and the default file handler last: explorer.exe exits 1 even when it
+worked, so what matters is having another way through, not reading its result.
+
 Disk folders are only one way in. Single files can be added one at a time, and **groups** are
 named lists the user keeps themselves (`shelfColls` in localStorage): a clip can sit in several,
 nothing moves on disk, and a group survives the folder it came from. Clicking ▶ on a tile opens

@@ -29,6 +29,7 @@ Nothing runs in the background: it is only a panel. No Python, no agent, no acco
 | **＋ in the bar** | puts everything selected into a group. |
 | **Pencil in the folder sheet** | renames a group or a folder. The × next to it removes one; removing never deletes a file. |
 | **Speaker in the preview** | sound on or off while you look through clips. It stays how you leave it. |
+| **The path in the preview** | opens Explorer with that file picked. Right-clicking any tile does the same without opening it first. |
 | **To project / To comp** | where the import lands. "To project" only puts it in the project, inside a bin called `Shelf`. "To comp" (After Effects) or "To timeline" (Premiere) also drops it where the playhead is. |
 | **Import** | brings in everything selected, as one undo step. |
 | **Search** | matches the file name and the path, word by word: `drone coast` finds `drone_coastline.mp4`. |

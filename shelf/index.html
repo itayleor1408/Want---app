@@ -142,15 +142,21 @@ h1 b.hot{color:var(--a)}
 #prev.o{opacity:1;transform:none}
 .pvtop{display:flex;align-items:flex-start;gap:10px;margin-bottom:11px}
 .pvtop .pvc{flex:1;min-width:0}
-.pvi{flex:none;font-size:11.5px;font-weight:800;color:var(--s);background:var(--fl);padding:5px 9px;border-radius:9px;direction:ltr;font-variant-numeric:tabular-nums;margin-block-start:3px}
-.pvn{font-size:16px;font-weight:800;letter-spacing:-.02em;word-break:break-word}
-.pvp{font-size:11.5px;font-weight:600;color:var(--s);direction:ltr;text-align:start;margin-top:3px;word-break:break-all}
+.pvi{flex:none;font-size:11.5px;font-weight:800;color:var(--s);background:var(--fl);padding:6px 9px;border-radius:11px;direction:ltr;font-variant-numeric:tabular-nums}
+.pvn{font-size:16px;font-weight:800;letter-spacing:-.02em;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pvsub{display:flex;align-items:center;gap:8px;margin:0 0 10px}
+.pvp{flex:1;min-width:0;display:flex;align-items:center;gap:6px;padding:6px 9px;border-radius:11px;background:var(--fl);color:var(--s2);transition:background .2s,color .2s}
+.pvp:hover{background:var(--fl2);color:var(--t)}
+.pvp:active{transform:scale(.98)}
+.pvpi{display:flex;flex:none;color:var(--a)}
+#pvpt{flex:1;min-width:0;font-size:11.5px;font-weight:600;direction:ltr;text-align:start;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:root[dir=rtl] #pvpt{text-align:end}
 :root[dir=rtl] .pvp{text-align:end}
 .pvm{flex:1;min-height:0;min-width:0;display:grid;place-items:center;background:#000;border-radius:20px;overflow:hidden;position:relative}
 .pvm video,.pvm img{width:100%;height:100%;object-fit:contain;display:block;background:#000}
 /* A panel can be any size the user drags it to, so the chrome gives way before the picture does. */
-@media(max-height:560px){.pvtags{display:none}.pvp{display:none}#prev{padding-top:8px}.pvtop{margin-bottom:8px}.pvbar{margin-top:9px}}
-@media(max-height:400px){.pvn{font-size:14px}.rb.big{width:38px;height:38px}#pvimp{padding:10px}}
+@media(max-height:560px){.pvtags{display:none}#prev{padding-top:8px}.pvtop{margin-bottom:8px}.pvbar{margin-top:9px}}
+@media(max-height:400px){.pvsub{display:none}.pvn{font-size:14px}.rb.big{width:38px;height:38px}#pvimp{padding:10px}}
 @media(max-width:300px){.pvi{display:none}}
 .pvdemo{width:100%;height:100%;display:grid;place-items:center;color:rgba(255,255,255,.5)}
 .pverr{color:var(--s);font-size:13.5px;font-weight:600;padding:20px;text-align:center;margin:0}
@@ -229,10 +235,13 @@ h1 b.hot{color:var(--a)}
 
 <div id="prev" hidden>
   <div class="pvtop">
-    <div class="pvc"><div class="pvn" id="pvn"></div><div class="pvp" id="pvp"></div></div>
-    <span class="pvi" id="pvi"></span>
+    <div class="pvc"><div class="pvn" id="pvn"></div></div>
     <button class="rb" id="pvmute" title=""></button>
     <button class="rb" id="pvx" title=""><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </div>
+  <div class="pvsub">
+    <button class="pvp" id="pvp" title=""><span class="pvpi"></span><span id="pvpt"></span></button>
+    <span class="pvi" id="pvi"></span>
   </div>
   <div class="pvm" id="pvm"></div>
   <div class="pvtags" id="pvtags"></div>
@@ -267,7 +276,9 @@ const WORDS={
   inColl:n=>n+(n===1?' קליף':' קליפים'),added:(n,c)=>n+' נוספו ל'+c,removedFrom:c=>'הוסר מ'+c,
   emptyColl:'הקבוצה ריקה',emptyCollWhy:c=>'עוד לא הוספת קליפים ל'+c+'. תסמן קליפים ותלחץ על הפלוס.',
   delColl:c=>'למחוק את '+c+'? הקבצים עצמם לא ייעלמו.',
-  prev:'הקודם',next:'הבא',play:'תצוגה מקדימה',mute:'השתקה',unmute:'הפעלת קול',noPlay:'אי אפשר לנגן את הפורמט הזה כאן. הייבוא עובד רגיל.',
+  prev:'הקודם',next:'הבא',play:'תצוגה מקדימה',mute:'השתקה',unmute:'הפעלת קול',
+  reveal:'פתיחת מיקום הקובץ',revealHint:'תלחץ על הנתיב כדי לפתוח את התיקייה',
+  revealNo:'אי אפשר לפתוח את התיקייה מכאן',noPlay:'אי אפשר לנגן את הפורמט הזה כאן. הייבוא עובד רגיל.',
   inGroups:'בקבוצות',tapColl:'תלחץ כדי להוסיף או להוריד',
   empty:'אין עדיין תיקיית בירולים',emptyWhy:'תבחר את התיקייה שבה הבירולים שלך שמורים, והם יופיעו כאן. אפשר להוסיף כמה תיקיות שרוצים.',
   pick:'בחירת תיקייה',
@@ -298,7 +309,9 @@ const WORDS={
   inColl:n=>n+(n===1?' clip':' clips'),added:(n,c)=>n+' added to '+c,removedFrom:c=>'Removed from '+c,
   emptyColl:'This group is empty',emptyCollWhy:c=>'Nothing in '+c+' yet. Select some clips and press the plus.',
   delColl:c=>'Delete '+c+'? The files themselves stay where they are.',
-  prev:'Previous',next:'Next',play:'Preview',mute:'Mute',unmute:'Sound on',noPlay:'This format will not play here. Importing still works.',
+  prev:'Previous',next:'Next',play:'Preview',mute:'Mute',unmute:'Sound on',
+  reveal:'Show the file in Explorer',revealHint:'Tap the path to open its folder',
+  revealNo:'The folder cannot be opened from here',noPlay:'This format will not play here. Importing still works.',
   inGroups:'In groups',tapColl:'Tap to add or remove',
   empty:'No b-roll folder yet',emptyWhy:'Point Shelf at the folder your b-roll lives in and it shows up here. You can add as many folders as you like.',
   pick:'Choose a folder',
@@ -438,6 +451,7 @@ const sec=s=>{if(!s)return'';const m=Math.floor(s/60),x=Math.round(s%60);return 
 const icon={video:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5.5" width="13" height="13" rx="3"/><path d="m15.5 11 5-3v8l-5-3z"/></svg>',
  image:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="3"/><circle cx="8.5" cy="10" r="1.6"/><path d="m4 17 4.6-4.3a2 2 0 0 1 2.7 0L20 20"/></svg>',
  check:'<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4.5 4.5L19 7"/></svg>',
+ folderOut:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5a2 2 0 0 1 2-2h3.6a2 2 0 0 1 1.4.6L11.4 7.5H19a2 2 0 0 1 2 2v1"/><path d="M3.8 19.5 6 12.6a1 1 0 0 1 .95-.7h14.3a1 1 0 0 1 .95 1.3l-1.9 5.6a1 1 0 0 1-.95.7H4.8a1 1 0 0 1-.95-1.3z"/></svg>',
  spk:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6.5 9H3v6h3.5L11 19z"/><path d="M15.5 9.2a4 4 0 0 1 0 5.6"/><path d="M18.2 6.5a8 8 0 0 1 0 11"/></svg>',
  spkx:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6.5 9H3v6h3.5L11 19z"/><path d="m16 9.5 5 5M21 9.5l-5 5"/></svg>',
  tag:'<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12V5a2 2 0 0 1 2-2h7l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.3" fill="currentColor"/></svg>',
@@ -507,6 +521,7 @@ function paint(){
   $('#impg').textContent=t('impGroups');$('#impw').textContent=t('impWhy');
   $('#badd').title=t('addTo');$('#badd').innerHTML=icon.plus;
   paintMute();
+  $('#pvp').querySelector('.pvpi').innerHTML=icon.folderOut;
   $('#pvx').title=t('close');$('#pvprev').title=t('prev');$('#pvnext').title=t('next');
   $('#addf').textContent=t('add');$('#shut').textContent=t('close');
   const placeKey=HOST==='AEFT'?'placeAE':'place';
@@ -557,10 +572,11 @@ function paint(){
       '<button class="pb" title="'+t('play')+'">'+icon.play+'</button>'+
       '<span class="tn"></span></div>');
     b.querySelector('.tn').textContent=c.name.replace(/\.[^.]+$/,'');
-    b.title=c.path;
+    b.title=c.path+'\n'+t('reveal');
     b.querySelector('.th').onclick=()=>{localStorage.setItem('shelfTapped','1');
       SEL.has(c.path)?SEL.delete(c.path):SEL.add(c.path);b.classList.toggle('sel');paintBar()};
     b.querySelector('.pb').onclick=e=>{e.stopPropagation();preview(list.indexOf(c))};
+    b.oncontextmenu=e=>{e.preventDefault();reveal(c.path)};
     const box=b.querySelector('.th');
     seen.set(box,c);watch.observe(box);
     frag.appendChild(b);
@@ -697,6 +713,32 @@ function sheet(open){
   const s=$('#sheet');
   if(open){paintSheet();s.hidden=false;requestAnimationFrame(()=>s.classList.add('o'))}
   else{s.classList.remove('o');setTimeout(()=>s.hidden=true,320)}
+}
+
+/* Show a clip where it lives. explorer.exe exits 1 even when it worked, so its result is not
+   worth reading; what matters is having a second and a third way through when Node is not there. */
+function reveal(path){
+  const win=String(path).replace(/\//g,'\\');
+  try{
+    const cp=require('child_process');
+    cp.execFile('explorer.exe',['/select,'+win]);
+    return true;
+  }catch(e){}
+  try{
+    if(window.cep&&cep.process&&cep.process.createProcess){
+      cep.process.createProcess('C:\\Windows\\explorer.exe','/select,'+win);
+      return true;
+    }
+  }catch(e){}
+  try{
+    if(window.cep&&cep.util&&cep.util.openURLInDefaultBrowser){
+      const folder=String(path).replace(/\/[^\/]*$/,'');
+      cep.util.openURLInDefaultBrowser(fileUrl(folder));
+      return true;
+    }
+  }catch(e){}
+  toast(t('revealNo'),true);
+  return false;
 }
 
 /* ---------- importing someone else's organisation ----------
@@ -905,7 +947,8 @@ function preview(i){
   PV=i;
   const c=list[i],box=$('#prev');
   $('#pvn').textContent=c.name;
-  $('#pvp').textContent=c.path;
+  $('#pvpt').textContent=c.path;
+  $('#pvp').title=c.path+'\n'+t('reveal');
   $('#pvi').textContent=(i+1)+' / '+list.length;
   $('#pvimp').textContent=t('impOne');
   paintMute();
@@ -992,6 +1035,7 @@ $('#pkn').onkeydown=e=>{if(e.key==='Enter')$('#pkgo').click()};
 $('#pkx').onclick=()=>pick(false);
 $('#pick').onclick=e=>{if(e.target.id==='pick')pick(false)};
 $('#pvx').onclick=shut;
+$('#pvp').onclick=()=>{const c=shown()[PV];if(c)reveal(c.path)};
 $('#pvmute').onclick=()=>{MUTE=!MUTE;localStorage.setItem('shelfMute',MUTE?'1':'0');
   const v=$('#pvm').querySelector('video');if(v)v.muted=MUTE;paintMute()};
 $('#pvprev').onclick=()=>preview(PV-1);
