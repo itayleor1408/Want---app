@@ -16,7 +16,7 @@ function Refresh-Path { $env:Path = [Environment]::GetEnvironmentVariable('Path'
 # 1. stop a running Hush so its files can be replaced (it restores Spotify's volume on the way out)
 Step 1 'Stopping Hush if it is running'
 Get-CimInstance Win32_Process -Filter "Name like 'python%' or Name like 'pyw%'" -ErrorAction SilentlyContinue |
-    Where-Object { $_.CommandLine -like '*hush*agent.py*' -or $_.CommandLine -like '*\agent.py*' } |
+    Where-Object { $_.CommandLine -like '*com.itayleor.hush*' -or $_.CommandLine -like '*hush*agent.py*' } |
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 Ok 'Done'
 
@@ -28,10 +28,25 @@ Invoke-WebRequest $Zip -OutFile $tmpZip -UseBasicParsing -ErrorAction Stop
 Remove-Item $tmpDir -Recurse -Force -ErrorAction SilentlyContinue
 Expand-Archive $tmpZip $tmpDir -Force -ErrorAction Stop
 $src = Join-Path (Get-ChildItem $tmpDir | Select-Object -First 1).FullName 'hush'
-Remove-Item $Ext -Recurse -Force -ErrorAction SilentlyContinue
-New-Item -ItemType Directory -Force -Path (Split-Path $Ext) | Out-Null
-Move-Item $src $Ext -ErrorAction Stop
+if (-not (Test-Path (Join-Path $src 'agent\requirements.txt'))) { throw 'The download looks wrong (no agent folder inside it).' }
+
+# Copy over the folder instead of replacing it. Deleting it first fails while the panel is
+# open in After Effects, and Move-Item into a folder that still exists nests everything one
+# level deeper (com.itayleor.hush\hush\agent) -- which is exactly what went wrong before.
+New-Item -ItemType Directory -Force -Path $Ext | Out-Null
+$nested = Join-Path $Ext 'hush'
+if (Test-Path $nested) { Remove-Item $nested -Recurse -Force -ErrorAction SilentlyContinue }   # clean up that mistake
+try {
+    Copy-Item -Path (Join-Path $src '*') -Destination $Ext -Recurse -Force -ErrorAction Stop
+} catch {
+    throw "Could not write to $Ext ($($_.Exception.Message)). Close Premiere and After Effects, then run this again."
+}
 Remove-Item $tmpDir, $tmpZip -Recurse -Force -ErrorAction SilentlyContinue
+
+# Check what actually landed, rather than trusting the copy.
+foreach ($need in 'agent\requirements.txt', 'agent\agent.py', 'panel\index.html', 'CSXS\manifest.xml') {
+    if (-not (Test-Path (Join-Path $Ext $need))) { throw "$need is missing from $Ext. Delete that folder and run this again." }
+}
 Ok "Installed in $Ext"
 
 # 3. Python and the two audio packages
