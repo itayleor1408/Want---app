@@ -1138,6 +1138,7 @@ function troubleSheet(){
 }
 
 async function doImport(only){
+  if(typeof only!=='string')only=null;      // never let a caller's argument become a path
   const paths=only?[only]:[...SEL];
   if(!paths.length)return;
   if(!CEP){toast(t('noHost'),true);return}
@@ -1171,7 +1172,7 @@ $('#impg').onclick=importGroups;
 $('#sheet').onclick=e=>{if(e.target.id==='sheet')sheet(false)};
 $('#brf').onclick=e=>{const b=e.currentTarget;b.classList.add('on');setTimeout(()=>b.classList.remove('on'),420);load()};
 $('#bl').onclick=()=>{LANG=LANG==='he'?'en':'he';localStorage.setItem('shelfLang',LANG);paint()};
-$('#imp').onclick=doImport;
+$('#imp').onclick=()=>doImport();
 $('#bclr').onclick=clearSel;
 $('#badd').onclick=()=>{if(!SEL.size)return;
   if(!COLLS.length){const n=prompt(t('collName'));if(n&&n.trim()){newColl(n.trim(),[...SEL]);clearSel()}return}

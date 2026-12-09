@@ -76,7 +76,8 @@ instead of duplicating. The clips come with it, so they are in your list even wh
 outside any folder Shelf watches. No file moves.
 
 `node shelf/tests/test_import.cjs` runs that parser against the shapes a panel like that
-actually uses.
+actually uses. `node shelf/tests/test_panel.cjs` stands a fake Adobe app in front of the panel
+and presses the real buttons, to check what it sends.
 
 ## What it looks at
 

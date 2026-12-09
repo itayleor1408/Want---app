@@ -123,7 +123,7 @@ _none_
 
 `head`:16
 
-## shelf/index.html (1212 lines, 64 symbols)
+## shelf/index.html (1213 lines, 64 symbols)
 
 `t`:366, `es`:371, `esc`:372, `uriPath`:375, `loadHost`:379, `ensureHost`:387, `host`:398, `canRead`:409, `readDir`:411, `stat`:417, `fileUrl`:422, `ext`:428, `read`:433, `saveF`:436, `saveL`:437, `saveC`:438, `coll`:439, `collsOf`:440, `scan`:442, `loose`:459, `load`:470, `demo`:492, `demoLib`:498, `$`:510, `el`:511, `sec`:512, `shown`:526, `keep`:548, `thumb`:550, `paint`:575, `paintFolders`:650, `clearSel`:669, `paintHead`:673, `paintBar`:680, `toast`:700, `addFolder`:710, `frow`:722, `addFiles`:737, `paintSheet`:752, `sheet`:777, `reveal`:785, `isPath`:814, `pathsIn`:816, `nameOf`:826, `harvest`:831, `fragments`:852, `parseGroups`:875, `candidates`:896, `sniff`:927, `take`:942, `tryStore`:955, `pickStore`:968, `importGroups`:976, `paintPick`:998, `pick`:1010, `preview`:1017, `paintMute`:1063, `shut`:1070, `report`:1080, `paintDetail`:1096, `listSheet`:1117, `detail`:1121, `troubleSheet`:1127, `doImport`:1140
 
