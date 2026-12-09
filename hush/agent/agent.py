@@ -32,6 +32,45 @@ PUBLIC_CONF = ("enabled", "mode", "duck_to", "sensitivity", "attack_ms", "hold_m
                "fade_down_ms", "fade_up_ms", "listen", "music", "engine", "lang", "theme", "client_id")
 
 
+class NullAudio:
+    """Used when the Windows audio layer will not load: honest emptiness, never fake data."""
+    kind = "none"
+    smooth = True
+    error = "not available"
+
+    def peak(self, exes):
+        return 0.0, ""
+
+    def volume(self):
+        return None
+
+    def set_volume(self, level):
+        pass
+
+    def seen(self):
+        return []
+
+    def apps(self):
+        return {k: False for k in settings.APPS}
+
+
+class NullMedia:
+    def now(self):
+        return {"found": False, "playing": False, "title": "", "artist": ""}
+
+    def pause(self):
+        pass
+
+    def play(self):
+        pass
+
+    def next(self):
+        pass
+
+    def prev(self):
+        pass
+
+
 class ConnectAudio:
     """Listen on this PC, but turn the volume down on whatever device Spotify is using."""
     kind = "connect"
@@ -58,6 +97,7 @@ class Hush:
         self.demo = demo
         self.sp = None
         self.engine = ""
+        self.fail = ""
         self.stop = False
         self.note = ""              # anything the panel should tell the user about
 
@@ -70,9 +110,12 @@ class Hush:
                 from media_win import WindowsMedia
                 self.audio, self.media = WindowsAudio(), WindowsMedia()
             except Exception as e:
-                self.note = f"Windows audio could not start: {e}"
-                from demo import DemoAudio, DemoMedia
-                self.audio, self.media = DemoAudio(cycle=False), DemoMedia()
+                # Never fall back to the demo here: fake apps in the list look like it is working
+                # and hide the real problem. Report nothing, and say exactly what failed.
+                self.fail = f"{type(e).__name__}: {e}"
+                self.note = ("Hush cannot read the Windows mixer, so it finds no apps. "
+                             f"Install the packages and restart it. ({self.fail})")
+                self.audio, self.media = NullAudio(), NullMedia()
         else:
             self.note = "Hush turns the volume down on Windows. This is the demo."
             from demo import DemoAudio, DemoMedia
@@ -202,6 +245,18 @@ class Hush:
         return {"state": st, "conf": {k: self.conf[k] for k in PUBLIC_CONF if k in self.conf}}
 
 
+def _packages():
+    """Which of the pieces are actually installed, so a bad install says so itself."""
+    out = {}
+    for name in ("aiohttp", "pycaw", "comtypes", "psutil", "winsdk", "winrt"):
+        try:
+            __import__(name)
+            out[name] = "ok"
+        except Exception as e:
+            out[name] = f"MISSING ({type(e).__name__})"
+    return out
+
+
 def make_app(hush):
     redirect = f"http://127.0.0.1:{hush.conf['port']}/callback"
 
@@ -285,6 +340,23 @@ font:600 16px/1.4 -apple-system,Inter,system-ui,sans-serif;text-align:center">
                 hush.media.i = int(body["track"])
         return web.json_response(hush.state())
 
+    async def debug(_):
+        return web.json_response({
+            "seen": hush.snap.get("seen", []),
+            "music": settings.music_exes(hush.conf),
+            "listening_for": settings.exes(hush.conf),
+            "audio_error": getattr(hush.audio, "error", ""),
+            "engine": hush.engine,
+            "platform": sys.platform,
+            "python": sys.version.split()[0],
+            "backend": type(hush.audio).__name__,
+            "load_error": hush.fail,
+            "packages": _packages(),
+            "note": hush.note,
+        })
+    async def preflight(_):
+        return web.Response(status=204)
+
     app = web.Application(middlewares=[guard])
     app.router.add_get("/", index)
     app.router.add_get("/state", state)
@@ -294,15 +366,8 @@ font:600 16px/1.4 -apple-system,Inter,system-ui,sans-serif;text-align:center">
     app.router.add_get("/callback", callback)
     app.router.add_post("/spotify/forget", forget)
     app.router.add_post("/demo", demo_set)
-    app.router.add_get("/debug", lambda r: web.json_response({
-        "seen": hush.snap.get("seen", []),
-        "music": settings.music_exes(hush.conf),
-        "listening_for": settings.exes(hush.conf),
-        "audio_error": getattr(hush.audio, "error", ""),
-        "engine": hush.engine,
-        "platform": sys.platform,
-    }))
-    app.router.add_route("OPTIONS", "/{tail:.*}", lambda r: web.Response(status=204))
+    app.router.add_get("/debug", debug)
+    app.router.add_route("OPTIONS", "/{tail:.*}", preflight)
     app.router.add_static("/", PANEL)
     return app
 

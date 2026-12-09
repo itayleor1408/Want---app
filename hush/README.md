@@ -64,6 +64,10 @@ Nothing secret is stored: login is PKCE, so there is no client secret. The token
 `%APPDATA%\Hush\config.json` and is never sent to the panel.
 
 ## If something is off
+Double-click **`Check Hush.bat`** first. It talks to Windows directly, needs no agent running,
+and prints every app Windows is mixing plus which packages are installed — which is the answer
+to almost every "it does not see my music" on its own.
+
 | | |
 |---|---|
 | Panel says Hush isn't running | Double-click `Start Hush.bat`, or press **Start Hush** in the panel. |
