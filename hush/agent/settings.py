@@ -35,6 +35,7 @@ DEFAULTS = {
     "fade_down_ms": 120,
     "fade_up_ms": 500,
     "listen": ["premiere", "afterfx"],
+    "music": "",              # which app is the music. "" means find Spotify by itself.
     "engine": "auto",         # auto | mixer | connect (connect = Spotify on another device)
     "lang": "en",
     "theme": "auto",
@@ -54,6 +55,7 @@ _CLEAN = {
     "fade_down_ms": lambda v: max(0, min(3000, int(v))),
     "fade_up_ms": lambda v: max(0, min(5000, int(v))),
     "listen": lambda v: [k for k in v if k in APPS],
+    "music": lambda v: str(v).strip().lower()[:60],
     "engine": lambda v: v if v in ("auto", "mixer", "connect") else "auto",
     "lang": lambda v: v if v in ("en", "he") else "en",
     "theme": lambda v: v if v in ("auto", "dark", "light") else "auto",
@@ -94,6 +96,12 @@ def apply_patch(conf, patch):
             except Exception:
                 pass
     return conf
+
+
+def music_exes(conf):
+    """The app whose volume Hush moves: the pinned one, or Spotify by default."""
+    pinned = (conf.get("music") or "").strip().lower()
+    return [pinned] if pinned else list(SPOTIFY_EXE)
 
 
 def threshold(conf):

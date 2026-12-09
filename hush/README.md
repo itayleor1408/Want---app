@@ -34,6 +34,7 @@ No Adobe panel? Everything also works in a browser at **http://127.0.0.1:8777**.
 | **Spotify drops to** | How quiet. Drag to **0** for silent, **20%** is a good default. |
 | **⏮ ⏯ ⏭** | Spotify itself, from inside Premiere. |
 | **Listen to** | Premiere Pro, After Effects, Audition. Turn off the ones you don't want. |
+| **Sound › Music app** | Normally leave on *Auto (Spotify)*. The list is what Windows is mixing right now — pin a different player here and it stays pinned. |
 | **Sound › Picks up** | How loud Premiere has to get first. The bar is what Hush hears; it acts once the bar passes the mark. |
 | **Timing › Waits** | Ignore short blips. Scrubbing the timeline should not stop your music — Pause mode waits 0.25s by default. |
 | **Timing › Comes back after** | How long to stay down after the sound stops, so it does not jump between clips. |
@@ -66,11 +67,20 @@ Nothing secret is stored: login is PKCE, so there is no client secret. The token
 | | |
 |---|---|
 | Panel says Hush isn't running | Double-click `Start Hush.bat`, or press **Start Hush** in the panel. |
+| It says "no sound from it yet", but the app **is** open | Windows only gives an app a mixer slider once it has actually played a sound. Play something in it and it appears. The same is true of Spotify: open is not enough, it has to have played. |
+| It never finds Spotify | *Sound › Music app* lists every app Windows is mixing. Pick yours there and it stays. (Spotify **in a browser** belongs to the browser, not to `Spotify.exe` — pin the browser, or use the desktop app.) |
 | Nothing happens when Premiere plays | *Sound › Picks up › Quiet too*. Watch the bar — if it never moves, Premiere's audio is going to a device Windows doesn't mix (check Premiere › Preferences › Audio Hardware). |
 | The music jumps between clips | *Timing › Comes back after › 1.5s*. |
 | Scrubbing stops the music | *Timing › Waits › 0.25s*, or use Turn down instead of Pause. |
 | No panel in the Extensions menu | The `PlayerDebugMode` key above, then restart the Adobe app. |
 | Spotify stayed quiet | Hush restores on exit; if it was killed, drag Spotify's slider in the Windows Volume Mixer once. |
+
+## Threads, if you ever touch the agent
+Every Windows audio call happens on the duck loop's thread, the one that called `CoInitialize`.
+The web thread only reads the snapshot the loop leaves in `Hush.snap` and queues media commands
+on `Hush.cmds`. Calling the mixer from an aiohttp handler throws, and an earlier version did that
+on every `/state` poll — four times a second — which quietly emptied the session list and made
+Hush report that nothing was open. Keep it on one thread.
 
 ## Safety
 Hush listens on `127.0.0.1` only, never on the network, and refuses requests from any web page

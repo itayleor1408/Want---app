@@ -10,6 +10,7 @@ After Effects extension shows.
 """
 import argparse
 import atexit
+import queue
 import json
 import sys
 import threading
@@ -28,7 +29,7 @@ PANEL = HERE.parent / "panel"
 LOCAL_ORIGINS = {"127.0.0.1", "localhost", "::1", "[::1]", None, ""}
 # What the panel is allowed to see. The Spotify refresh token is deliberately not here.
 PUBLIC_CONF = ("enabled", "mode", "duck_to", "sensitivity", "attack_ms", "hold_ms",
-               "fade_down_ms", "fade_up_ms", "listen", "engine", "lang", "theme", "client_id")
+               "fade_down_ms", "fade_up_ms", "listen", "music", "engine", "lang", "theme", "client_id")
 
 
 class ConnectAudio:
@@ -85,6 +86,11 @@ class Hush:
 
         self.ducker = Ducker(self.audio, self.media, self.conf)
         self.engine = "mixer"
+        # Every Windows audio call happens on the duck-loop thread, which is the one thread that
+        # called CoInitialize. The web thread only reads this snapshot and queues commands below.
+        self.snap = {}
+        self.cmds = queue.Queue()
+        self.dirty = True
 
     # ---------- which engine ----------
     def want_engine(self):
@@ -98,6 +104,30 @@ class Hush:
         if self.audio.volume() is None and remote_ready:
             return "connect"
         return "mixer"
+
+    def do(self, name, timeout=1.5):
+        """Ask the loop thread to run a media command, and wait for it."""
+        done = threading.Event()
+        self.cmds.put((name, done))
+        done.wait(timeout)
+
+    def _drain(self):
+        while True:
+            try:
+                name, done = self.cmds.get_nowait()
+            except queue.Empty:
+                return
+            try:
+                m = self.ducker.media
+                if name == "toggle":
+                    name = "pause" if m.now().get("playing") else "play"
+                if name in ("play", "pause", "next", "prev"):
+                    getattr(m, name)()
+                    self.ducker.paused_by_us = False   # the user took the music back
+            except Exception as e:
+                self.note = f"Spotify did not answer: {e}"[:120]
+            finally:
+                done.set()
 
     def retarget(self):
         want = self.want_engine()
@@ -121,16 +151,20 @@ class Hush:
         try:
             while not self.stop:
                 now = time.monotonic()
-                if now >= next_check:
+                self._drain()
+                if now >= next_check or self.dirty:
                     next_check = now + 1.0
+                    self.dirty = False
                     try:
+                        if hasattr(self.audio, "music"):
+                            self.audio.music = settings.music_exes(self.conf)
                         self.retarget()
                     except Exception:
                         pass
                 try:
-                    self.ducker.tick(now)
+                    self.snap = self.build_state(self.ducker.tick(now))
                 except Exception as e:
-                    self.note = f"audio error: {e}"
+                    self.note = f"audio error: {e}"[:120]
                 time.sleep(0.02)
         finally:
             self.release()
@@ -142,17 +176,29 @@ class Hush:
             pass
 
     # ---------- what the panel reads ----------
-    def state(self):
-        st = self.ducker.state()
+    def build_state(self, st):
+        """Runs on the loop thread only: it reads the mixer."""
+        st = dict(st)
         st["engine"] = self.engine
-        st["note"] = self.note
         st["demo"] = self.demo
         st["apps"] = self.audio.apps() if hasattr(self.audio, "apps") else {}
+        st["seen"] = self.audio.seen() if hasattr(self.audio, "seen") else []
+        st["listening"] = settings.exes(self.conf)
+        err = getattr(self.audio, "error", "")
+        if err and not self.note:
+            st["note"] = f"Windows would not list the audio apps ({err})"
+        else:
+            st["note"] = self.note
         st["spotify_connect"] = {
             "possible": self.sp is not None,
             "connected": bool(self.sp and self.sp.connected()),
             "error": (self.sp.error if self.sp else ""),
         }
+        return st
+
+    def state(self):
+        """Runs on the web thread: a snapshot only, never a Windows call."""
+        st = dict(self.snap) if self.snap else {"starting": True, "spotify": {}, "apps": {}, "seen": []}
         return {"state": st, "conf": {k: self.conf[k] for k in PUBLIC_CONF if k in self.conf}}
 
 
@@ -186,22 +232,14 @@ def make_app(hush):
         patch = await req.json()
         settings.apply_patch(hush.conf, patch)
         settings.save(hush.conf)
-        hush.retarget()
+        hush.dirty = True        # the loop thread picks it up; COM stays on that thread
         return web.json_response(hush.state())
 
     async def media(req):
         what = req.match_info["what"]
-        m = hush.ducker.media
-        if what == "toggle":
-            what = "pause" if m.now().get("playing") else "play"
-        if what not in ("play", "pause", "next", "prev"):
+        if what not in ("play", "pause", "toggle", "next", "prev"):
             return web.json_response({"error": "unknown"}, status=400)
-        getattr(m, what)()
-        # The user is in charge: taking over the music drops our claim on it.
-        if what in ("play", "next", "prev"):
-            hush.ducker.paused_by_us = False
-        elif what == "pause":
-            hush.ducker.paused_by_us = False
+        hush.do(what)            # handed to the loop thread, which owns the Windows calls
         return web.json_response(hush.state())
 
     async def login(_):
@@ -231,7 +269,7 @@ font:600 16px/1.4 -apple-system,Inter,system-ui,sans-serif;text-align:center">
         if hush.sp:
             hush.sp.forget()
         hush.engine = ""
-        hush.retarget()
+        hush.dirty = True
         return web.json_response(hush.state())
 
     async def demo_set(req):
@@ -256,6 +294,14 @@ font:600 16px/1.4 -apple-system,Inter,system-ui,sans-serif;text-align:center">
     app.router.add_get("/callback", callback)
     app.router.add_post("/spotify/forget", forget)
     app.router.add_post("/demo", demo_set)
+    app.router.add_get("/debug", lambda r: web.json_response({
+        "seen": hush.snap.get("seen", []),
+        "music": settings.music_exes(hush.conf),
+        "listening_for": settings.exes(hush.conf),
+        "audio_error": getattr(hush.audio, "error", ""),
+        "engine": hush.engine,
+        "platform": sys.platform,
+    }))
     app.router.add_route("OPTIONS", "/{tail:.*}", lambda r: web.Response(status=204))
     app.router.add_static("/", PANEL)
     return app

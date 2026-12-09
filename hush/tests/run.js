@@ -75,6 +75,32 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok('it says so instead of showing an empty card', /isn't open on this PC/.test(await text(p)));
   ok('and the transport is greyed out, not silently dead', await p.evaluate(() => document.querySelector('#bplay').disabled));
   await post('/demo', { spotify: true });
+  await p.waitForTimeout(400);
+
+  console.log('\npicking the music app by hand');
+  await p.evaluate(() => [...document.querySelectorAll('.gh')].find(h => /sound/i.test(h.textContent)).click());
+  await p.waitForTimeout(600);
+  ok('it lists what Windows is actually mixing', /spotify/i.test(await p.evaluate(() => document.querySelector('#musicrow').innerText)));
+  await p.evaluate(() => [...document.querySelectorAll('#musicrow .pill')].find(b => b.textContent.trim().toLowerCase() === 'spotify').click());
+  await p.waitForTimeout(500);
+  ok('pinning it sticks', (await get('/state')).conf.music === 'spotify.exe');
+  ok('and the agent really targets it', (await get('/debug')).music[0] === 'spotify.exe');
+  await p.evaluate(() => [...document.querySelectorAll('#musicrow .pill')][0].click());
+  await p.waitForTimeout(500);
+  ok('and it can go back to finding Spotify by itself', (await get('/state')).conf.music === '');
+
+  console.log('\nthe panel polling must never disturb the audio side');
+  await post('/settings', { duck_to: 20 });
+  await post('/demo', { playing: true, cycle: false });
+  await p.waitForTimeout(500);
+  await Promise.all(Array.from({ length: 60 }, () => get('/state')));   // what the panel does, hard
+  await p.waitForTimeout(400);
+  const after = await get('/state');
+  ok('it still sees the apps after 60 reads', after.state.seen.length > 0);
+  ok('and it is still ducking', after.state.level === 16);
+  await post('/demo', { playing: false, cycle: false });
+  await p.waitForTimeout(1600);
+
   await ctx.close();
 
   console.log('\nHebrew, right to left');

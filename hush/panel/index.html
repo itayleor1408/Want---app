@@ -163,8 +163,8 @@ const HE={
  openSpotify:'פתח את ספוטיפיי כדי לנגן מכאן',
  listenTo:'מקשיב ל',sound:'צליל',timing:'תזמון',other:'ספוטיפיי במכשיר אחר',panel:'פאנל',
  premiere:'Premiere Pro',afterfx:'After Effects',audition:'Audition',
- notOpen:'לא פתוח',open:'פתוח',
- picksUp:'רגישות',loudOnly:'רק חזק',normal:'רגיל',quietToo:'גם שקט',
+ notOpen:'עוד לא השמיע קול',open:'פתוח',
+ musicApp:'אפליקציית המוזיקה',autoSpotify:'אוטומטי (ספוטיפיי)',musicAppWhy:'איזו אפליקציה Hush מנמיך. הרשימה היא מה ש-Windows מערבב עכשיו — אם ספוטיפיי לא נמצא לבד, בחר אותו כאן והוא יישאר.',noApps:'Windows לא מראה ל-Hush אף אפליקציית שמע. נגן משהו, וזה יופיע כאן.', picksUp:'רגישות',loudOnly:'רק חזק',normal:'רגיל',quietToo:'גם שקט',
  picksUpWhy:'הפס הוא מה ש-Hush שומע עכשיו. הוא פועל כשהפס עובר את הסימן, ושלוש האפשרויות מזיזות את הסימן.',
  comesBack:'חוזר אחרי',waits:'ממתין',rightAway:'מיד',
  waitsWhy:'קול קצר (גרירה בטיימליין) לא יזיז את המוזיקה אם יש המתנה.',
@@ -202,8 +202,8 @@ const EN={
  openSpotify:'Open Spotify to play from here',
  listenTo:'Listen to',sound:'Sound',timing:'Timing',other:'Spotify on another device',panel:'Panel',
  premiere:'Premiere Pro',afterfx:'After Effects',audition:'Audition',
- notOpen:'not open',open:'open',
- picksUp:'Picks up',loudOnly:'Loud only',normal:'Normal',quietToo:'Quiet too',
+ notOpen:'no sound from it yet',open:'open',
+ musicApp:'Music app',autoSpotify:'Auto (Spotify)',musicAppWhy:'Which app Hush turns down. The list is what Windows is mixing right now - if Spotify is not found by itself, pick it here and it stays picked.',noApps:'Windows is not showing Hush any audio app. Play something and it will appear here.', picksUp:'Picks up',loudOnly:'Loud only',normal:'Normal',quietToo:'Quiet too',
  picksUpWhy:'The bar is what Hush hears right now. It acts once the bar passes the mark, and the three choices move the mark.',
  comesBack:'Comes back after',waits:'Waits',rightAway:'Right away',
  waitsWhy:'A short sound (scrubbing the timeline) will not move the music if Hush waits first.',
@@ -379,7 +379,8 @@ function render(){
   const meter=el(`<div><div class="mt"><i id="mi"></i><b id="mk"></b></div>
     <div class="mtl"><span id="mnow"></span></div></div>`);
   app.appendChild(group('sound',t('sound'),[
-    chipRow(t('picksUp'),t('picksUpWhy'),[[1,t('loudOnly')],[2,t('normal')],[3,t('quietToo')]],C.sensitivity,v=>push({sensitivity:v}),meter)
+    chipRow(t('picksUp'),t('picksUpWhy'),[[1,t('loudOnly')],[2,t('normal')],[3,t('quietToo')]],C.sensitivity,v=>push({sensitivity:v}),meter),
+    el('<div class="gr gcol" id="musicrow"></div>')
   ]));
 
   /* timing */
@@ -470,6 +471,30 @@ function paintHero(){
   hl.innerHTML=`<span class="dot ${S.active?'act':'go'}"></span>`+
     (lvl==null?t('noSpotify'):S.active?`${t('down')} · ${S.trigger||''}`.replace(/ · $/,''):t('listening'));
 }
+let seenKey='';
+function paintMusic(){
+  const row=$('#musicrow'); if(!row) return;
+  const heard=S.listening||[];
+  const seen=(S.seen||[]).filter(e=>!heard.includes(e));   // never offer the app it listens to
+  const key=seen.join(',')+'|'+(C.music||'')+'|'+LANG;
+  if(key===seenKey) return;
+  seenKey=key;
+  row.innerHTML='';
+  const head=el(`<div class="crh"><span class="gt">${t('musicApp')}</span><button class="ii" aria-label="?">${ic('info',19)}</button></div>`);
+  row.appendChild(head);
+  if(!seen.length){
+    row.appendChild(el(`<div class="why2" style="text-align:start;margin:0 2px">${t('noApps')}</div>`));
+  }else{
+    const items=[['',t('autoSpotify')]].concat(seen.map(e=>[e,e.replace(/\.exe$/i,'')]));
+    row.appendChild(chips(items,C.music||'',v=>{ seenKey=''; push({music:v}); }));
+  }
+  const x=el(`<div class="gx"><div><div class="gi">${t('musicAppWhy')}</div></div></div>`);
+  row.appendChild(x);
+  const b=$('.ii',head);
+  b.onclick=(e)=>{ e.stopPropagation(); b.classList.toggle('o'); x.classList.toggle('o'); };
+  fitRows();
+}
+
 function paint(){
   if(!$('#hv')) return;
   LANG=C.lang||'en';
@@ -484,6 +509,8 @@ function paint(){
   $('#npa').textContent=has?(sp.artist||(sp.blind?t('blind'):'')):(sp.found?'':t('openSpotify'));
   $('#bplay').innerHTML=ic(sp.playing?'pause':'play',24);
   [$('#bprev'),$('#bplay'),$('#bnext')].forEach(b=>b.disabled=!sp.found);
+
+  paintMusic();
 
   /* the meter, so sensitivity can be set by eye. dB, or the trigger point is invisible. */
   const mi=$('#mi');

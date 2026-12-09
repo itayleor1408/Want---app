@@ -21,6 +21,8 @@ class DemoAudio:
     smooth = True
 
     def __init__(self, cycle=True):
+        self.music = ["spotify.exe"]
+        self.error = ""
         self.level = 0.80       # what Spotify's mixer slider says
         self.cycle = cycle      # make sound by itself, so the demo is alive
         self.forced = None      # set by POST /demo
@@ -43,6 +45,12 @@ class DemoAudio:
 
     def set_volume(self, v):
         self.level = max(0.0, min(1.0, v))
+
+    def seen(self):
+        return ["adobe premiere pro.exe", "chrome.exe", "spotify.exe"]
+
+    def apps(self):
+        return {"premiere": True, "afterfx": False, "audition": False}
 
 
 class DemoMedia:
