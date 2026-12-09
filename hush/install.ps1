@@ -61,14 +61,19 @@ py -3 -m pip install -q --disable-pip-version-check --no-warn-script-location -r
 if ($LASTEXITCODE -ne 0) { throw 'Installing the Python packages failed (see above).' }
 Ok 'Ready'
 
-# winsdk reads the track name and aims pause/skip at Spotify exactly. It has no wheel for the
-# newest Python, and Hush works without it (media keys instead), so a failure here is not fatal.
+# Windows' media session is what reads the track name and aims pause / skip at Spotify itself
+# rather than at whatever last played. Two packages give it: winsdk, which stopped shipping
+# builds after Python 3.12, and the per-namespace winrt packages that replaced it. Try winsdk,
+# then those. Hush ducks the volume without either, so neither failure is fatal.
+$media = $false
 py -3 -m pip install -q --disable-pip-version-check --no-warn-script-location "winsdk>=1.0.0b10" 2>&1 | Out-Null
-if ($LASTEXITCODE -ne 0) {
-    Note 'No track name in the panel (winsdk has no build for this Python). Pause and skip still work.'
-} else {
-    Ok 'Track name and Spotify-aimed controls ready'
+if ($LASTEXITCODE -eq 0) { $media = $true } else {
+    py -3 -m pip install -q --disable-pip-version-check --no-warn-script-location `
+        "winrt-Windows.Media.Control" "winrt-Windows.Foundation" "winrt-Windows.Storage.Streams" 2>&1 | Out-Null
+    if ($LASTEXITCODE -eq 0) { $media = $true }
 }
+if ($media) { Ok 'Track name and Spotify-aimed pause / skip ready' }
+else { Note 'No track name in the panel. Pause and skip fall back to the media keys.' }
 
 # 4. let Adobe load an unsigned panel (this is the normal switch for a panel you built yourself)
 Step 4 'Allowing the panel in Premiere and After Effects'

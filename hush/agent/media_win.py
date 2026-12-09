@@ -50,8 +50,23 @@ class WindowsMedia:
     def __init__(self, poll_every=0.7):
         self.poll_every = poll_every
         self._loop = _Loop() if _Mgr else None
+        self.blind = self._loop is None   # no media session: we can press keys but not read
         self._cache = dict(_BLANK)
         self._next = 0.0
+        self._open = False                # blind mode: is the music app in the mixer at all
+        self._sang = None                 # blind mode: when it last made a sound
+
+    def hint(self, present, peak=0.0):
+        """Blind mode only: what the mixer can see, since the media session cannot be asked.
+
+        Spotify sitting in the mixer means it is open; sound coming out of it means it is
+        playing. A song has quiet moments, so a short silence still counts as playing - that
+        matters, because in pause mode the only control we have left is a toggle, and toggling
+        a Spotify that is already paused would start the music instead of leaving it alone.
+        """
+        self._open = bool(present)
+        if peak > 0.0008:
+            self._sang = time.monotonic()
 
     # ---------- reading ----------
     def _spotify_session(self):
@@ -88,9 +103,12 @@ class WindowsMedia:
 
     def now(self):
         """Cached: the panel asks often, Windows should not be asked 50 times a second."""
-        if self._loop is None:
-            # No WinRT: we cannot read the track, but Spotify can still be controlled.
-            return {"found": True, "playing": True, "title": "", "artist": "", "blind": True}
+        if self.blind:
+            # No media session: we cannot read the track, but the mixer still tells us whether
+            # the app is open and making sound, and the media keys still control it.
+            playing = self._sang is not None and time.monotonic() - self._sang < 2.5
+            return {"found": self._open, "playing": self._open and playing,
+                    "title": "", "artist": "", "blind": True}
         if time.monotonic() >= self._next:
             self._next = time.monotonic() + self.poll_every
             try:
@@ -104,7 +122,7 @@ class WindowsMedia:
 
     # ---------- controlling ----------
     def _do(self, winrt_name, key):
-        if self._loop is not None:
+        if not self.blind:
             try:
                 s = self._spotify_session()
                 if s is not None:

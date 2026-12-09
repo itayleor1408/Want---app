@@ -80,6 +80,10 @@ class Ducker:
         mode = conf.get("mode", "volume")
 
         self.peak, exe = self.audio.peak(settings.exes(conf))
+        if getattr(self.media, "blind", False):
+            # Nothing can read the media session here, so hand it what the mixer knows instead.
+            mp, _ = self.audio.peak(settings.music_exes(conf))
+            self.media.hint(self.audio.volume() is not None, mp)
         loud = on and self.peak >= settings.threshold(conf)
         if loud:
             self.loud_since = now if self.loud_since is None else self.loud_since
