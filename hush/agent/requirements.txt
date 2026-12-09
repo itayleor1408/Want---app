@@ -1,5 +1,10 @@
+# What Hush cannot run without.
 aiohttp>=3.9
 pycaw>=20240210; sys_platform == "win32"
 comtypes>=1.2; sys_platform == "win32"
 psutil>=5.9; sys_platform == "win32"
-winsdk>=1.0.0b10; sys_platform == "win32"
+
+# winsdk is installed separately and on purpose (see install.ps1): it has no wheel for the
+# newest Python versions, and Hush works without it -- media_win.py then controls Spotify with
+# the media keys instead, losing only the track name in the panel. A missing wheel must not
+# take the whole install down with it.
