@@ -98,6 +98,13 @@ missing, the unsigned-panel switch did not take: run the installer again and wat
 **The list is empty but the folder has clips in it.** The panel needs Node to read the disk.
 Check that `CSXS/manifest.xml` still carries `--enable-nodejs`; reinstalling restores it.
 
+**Import says the app could not open a clip, but Shelf is showing it.** Both are true: Shelf
+reads the disk with Node, the Adobe app opens files by name through ExtendScript, and the two
+do not always spell a name the same way. Shelf tries four spellings and then asks the folder to
+name its own files, which does not depend on spelling at all. If a clip still will not open,
+tap the message: the line under each name is what the app actually tried and whether it could
+see the folder — that is the thing worth sending on.
+
 **Import says "The Adobe app is not answering."** The panel re-loads its host script before
 every import, so this means the app itself is busy or the panel lost its connection. Close the
 panel and open it again from the Window menu.

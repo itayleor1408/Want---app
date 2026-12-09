@@ -81,6 +81,8 @@ h1 b{font-size:13px;font-weight:700;color:var(--s);letter-spacing:0;white-space:
 .frow .fn{font-size:14.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext}
 .frow .fp{font-size:11.5px;font-weight:600;color:var(--s);white-space:normal;direction:ltr;text-align:start;margin-top:1px;overflow-wrap:anywhere}
 :root[dir=rtl] .frow .fp{text-align:end}
+.ftech{display:block;direction:ltr;text-align:left;font-size:11px;font-weight:600;color:var(--s);
+ opacity:.85;margin-top:3px;overflow-wrap:anywhere;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 .frow .fn,.tn,.pvn{text-align:left}
 :root[dir=rtl] .frow .fn,:root[dir=rtl] .tn,:root[dir=rtl] .pvn{text-align:right}
 .crow .fp{direction:inherit}
@@ -314,7 +316,7 @@ const WORDS={
   whatHappened:'מה קרה בייבוא',
   candTitle:'הקבצים שבדקתי',
   candWhy:'אלה קובצי הנתונים של התוספים שמותקנים אצלך. לא זיהיתי באף אחד מהם קבוצות עם נתיבים לקליפים — תלחץ על אחד כדי לנסות אותו בכל זאת.',
-  candPick:'בחירת קובץ אחר מהמחשב',candNone:'לא מצאתי אף קובץ נתונים של תוסף',gone:'הקובץ לא נמצא בדיסק',hostSaid:'אפטר אפקט החזיר:',
+  candPick:'בחירת קובץ אחר מהמחשב',candNone:'לא מצאתי אף קובץ נתונים של תוסף',gone:'אפטר אפקט לא הצליח לפתוח את הקובץ',hostSaid:'אפטר אפקט החזיר',
   demo:'תצוגה לדוגמה — מריצים את זה מתוך אפטר אפקט או פרימייר כדי לראות את הבירולים שלך.',
   failed:'הייבוא נכשל',goneFolder:'התיקייה לא נמצאת יותר',all:'הכול'},
  en:{dir:'ltr',name:'Shelf',search:'Search your b-roll',clips:n=>n===1?'1 clip':n+' clips',
@@ -356,7 +358,7 @@ const WORDS={
   whatHappened:'What happened',
   candTitle:'The files I looked at',
   candWhy:'These are the data files of the panels you have installed. None of them held groups with paths to clips - tap one to try it anyway.',
-  candPick:'Pick a different file',candNone:'No panel data file found at all',gone:'Not on disk any more',hostSaid:'The app said:',
+  candPick:'Pick a different file',candNone:'No panel data file found at all',gone:'The Adobe app could not open it',hostSaid:'The app said',
   demo:'Showing an example. Run this inside After Effects or Premiere to see your own b-roll.',
   failed:'The import failed',goneFolder:'That folder is not there any more',all:'All'}};
 let LANG=localStorage.getItem('shelfLang')||((navigator.language||'').startsWith('he')?'he':'en');
@@ -1103,6 +1105,11 @@ function paintDetail(){
   for(const row of SHEET.rows){
     const r=frow(row.icon||icon.file,row.name,row.sub,null);
     r.querySelector('.fp').style.direction=row.ltr?'ltr':'inherit';
+    if(row.tech){
+      const tech=el('<span class="ftech"></span>');
+      tech.textContent=row.tech;
+      r.querySelector('.fc').appendChild(tech);
+    }
     if(row.onTap){r.classList.add('tapme');r.onclick=()=>{detail(false);row.onTap()}}
     box.appendChild(r);
   }
@@ -1120,12 +1127,13 @@ function detail(open){
 function troubleSheet(){
   if(!DETAIL)return;
   const rows=[];
-  for(const n of DETAIL.miss)rows.push({name:String(n),sub:t('gone')});
-  for(const line of DETAIL.bad){
+  const split=(line,lead)=>{
     const cut=String(line).indexOf(' - ');
-    rows.push({name:cut>0?line.slice(0,cut):line,
-      sub:cut>0?t('hostSaid')+' '+line.slice(cut+3):t('hostSaid')});
-  }
+    return {name:cut>0?line.slice(0,cut):line,sub:lead,
+            tech:cut>0?line.slice(cut+3):''};
+  };
+  for(const n of DETAIL.miss)rows.push(split(n,t('gone')));
+  for(const line of DETAIL.bad)rows.push(split(line,t('hostSaid')));
   listSheet(t('whatHappened'),'',rows);
 }
 

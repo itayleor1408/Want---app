@@ -123,11 +123,11 @@ _none_
 
 `head`:16
 
-## shelf/index.html (1204 lines, 64 symbols)
+## shelf/index.html (1212 lines, 64 symbols)
 
-`t`:364, `es`:369, `esc`:370, `uriPath`:373, `loadHost`:377, `ensureHost`:385, `host`:396, `canRead`:407, `readDir`:409, `stat`:415, `fileUrl`:420, `ext`:426, `read`:431, `saveF`:434, `saveL`:435, `saveC`:436, `coll`:437, `collsOf`:438, `scan`:440, `loose`:457, `load`:468, `demo`:490, `demoLib`:496, `$`:508, `el`:509, `sec`:510, `shown`:524, `keep`:546, `thumb`:548, `paint`:573, `paintFolders`:648, `clearSel`:667, `paintHead`:671, `paintBar`:678, `toast`:698, `addFolder`:708, `frow`:720, `addFiles`:735, `paintSheet`:750, `sheet`:775, `reveal`:783, `isPath`:812, `pathsIn`:814, `nameOf`:824, `harvest`:829, `fragments`:850, `parseGroups`:873, `candidates`:894, `sniff`:925, `take`:940, `tryStore`:953, `pickStore`:966, `importGroups`:974, `paintPick`:996, `pick`:1008, `preview`:1015, `paintMute`:1061, `shut`:1068, `report`:1078, `paintDetail`:1094, `listSheet`:1110, `detail`:1114, `troubleSheet`:1120, `doImport`:1132
+`t`:366, `es`:371, `esc`:372, `uriPath`:375, `loadHost`:379, `ensureHost`:387, `host`:398, `canRead`:409, `readDir`:411, `stat`:417, `fileUrl`:422, `ext`:428, `read`:433, `saveF`:436, `saveL`:437, `saveC`:438, `coll`:439, `collsOf`:440, `scan`:442, `loose`:459, `load`:470, `demo`:492, `demoLib`:498, `$`:510, `el`:511, `sec`:512, `shown`:526, `keep`:548, `thumb`:550, `paint`:575, `paintFolders`:650, `clearSel`:669, `paintHead`:673, `paintBar`:680, `toast`:700, `addFolder`:710, `frow`:722, `addFiles`:737, `paintSheet`:752, `sheet`:777, `reveal`:785, `isPath`:814, `pathsIn`:816, `nameOf`:826, `harvest`:831, `fragments`:852, `parseGroups`:875, `candidates`:896, `sniff`:927, `take`:942, `tryStore`:955, `pickStore`:968, `importGroups`:976, `paintPick`:998, `pick`:1010, `preview`:1017, `paintMute`:1063, `shut`:1070, `report`:1080, `paintDetail`:1096, `listSheet`:1117, `detail`:1121, `troubleSheet`:1127, `doImport`:1140
 
-## shelf/host/shelf.jsx (197 lines, 0 symbols)
+## shelf/host/shelf.jsx (259 lines, 0 symbols)
 
 _none_
 

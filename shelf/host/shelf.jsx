@@ -33,16 +33,63 @@ var Shelf = (function () {
     }
     function fail(msg) { return '{"ok":false,"why":' + q(msg) + "}"; }
 
-    /* A path reaches us twice: once as the panel read it, once URI-encoded. File() URI-decodes
-       whatever it is given, so a name holding % or # or Hebrew only survives the encoded one -
-       and a path that needs no encoding only survives the raw one. Try every shape. */
+    /*  Opening a file by name is the part that goes wrong, and it goes wrong invisibly.
+     *
+     *  File() treats what it is handed as URI notation, so a name holding % or # or a Hebrew
+     *  letter means one thing to the panel, which read it off the disk with Node, and another
+     *  thing here. Spelling the name a few ways covers most of it.
+     *
+     *  What covers the rest is not spelling it at all: ask the folder for its files and match
+     *  one. Then the name never has to survive a round trip, because it is the host's own.
+     */
+    function lastSep(p) {
+        var a = String(p).lastIndexOf("/"), b = String(p).lastIndexOf("\\");
+        return a > b ? a : b;
+    }
+    function plain(s) {
+        try { s = decodeURI(String(s)); } catch (e) {}
+        return String(s).toLowerCase();
+    }
+
     function openFile(raw, uri) {
-        var tries = [uri, raw, String(raw).replace(/\//g, "\\")], i, f;
+        var tries = [uri, raw, String(raw).replace(/\//g, "\\"), String(raw).replace(/%/g, "%25")];
+        var i, f, dir, nm, folder, kids, k, want;
+
         for (i = 0; i < tries.length; i++) {
             if (!tries[i]) continue;
             try { f = new File(tries[i]); if (f && f.exists) return f; } catch (e) {}
         }
+
+        // Nothing spelled it right. Let the folder name its own files instead.
+        i = lastSep(raw);
+        if (i < 0) return null;
+        dir = String(raw).substring(0, i);
+        nm = String(raw).substring(i + 1);
+        want = plain(nm);
+        try {
+            folder = new Folder(dir);
+            if (!folder.exists) folder = new Folder(String(dir).replace(/\//g, "\\"));
+            if (!folder.exists && uri) folder = new Folder(String(uri).substring(0, lastSep(uri)));
+            if (!folder.exists) return null;
+            kids = folder.getFiles();
+            for (k = 0; k < kids.length; k++) {
+                if (!(kids[k] instanceof File)) continue;
+                if (plain(kids[k].name) === want || plain(kids[k].displayName) === want) return kids[k];
+            }
+        } catch (e2) {}
         return null;
+    }
+
+    /* When a clip will not open, say what the host actually saw, not what we assume. "It is not
+       on the disk" is a guess, and a wrong one when the panel listed the file a second ago. */
+    function why(raw, uri) {
+        var i = lastSep(raw), dir = i < 0 ? "" : String(raw).substring(0, i), out = "";
+        try { out = "tried " + new File(raw).fsName; } catch (e) { out = "tried " + raw; }
+        try {
+            var fo = new Folder(dir);
+            out += fo.exists ? " | folder ok" : " | folder not found: " + dir;
+        } catch (e2) { out += " | folder unreadable"; }
+        return out;
     }
 
     function same(a, b) {
@@ -82,7 +129,10 @@ var Shelf = (function () {
         for (i = 0; i < req.paths.length; i++) {
             p = req.paths[i];
             f = openFile(p, req.uris ? req.uris[i] : null);
-            if (!f) { missing.push(String(p).replace(/^.*[\/\\]/, "")); continue; }
+            if (!f) {
+                missing.push(String(p).replace(/^.*[\/\\]/, "") + " - " + why(p, req.uris ? req.uris[i] : null));
+                continue;
+            }
             names.push(f.name);
             try {
                 item = aeFind(f);
@@ -90,6 +140,8 @@ var Shelf = (function () {
                 else {
                     io = new ImportOptions(f);
                     if (io.canImportAs(ImportAsType.FOOTAGE)) io.importAs = ImportAsType.FOOTAGE;
+                    // A numbered name is a still, not a sequence: say so, or After Effects asks.
+                    try { io.sequence = false; } catch (eSeq) {}
                     item = app.project.importFile(io);
                     added++;
                     if (folder) { try { item.parentFolder = folder; } catch (e2) {} }
@@ -134,17 +186,27 @@ var Shelf = (function () {
 
     function prImport(req) {
         var bin = prFindBin(req.bin);
-        var want = [], leaf = [], i, p, nm, had = {}, item;
+        var want = [], leaf = [], i, p, nm, had = {}, item, f;
+        var missingNow = [];
         for (i = 0; i < req.paths.length; i++) {
-            p = String(req.paths[i]).replace(/\//g, "\\");
-            nm = p.replace(/^.*[\/\\]/, "");
-            want.push(p); leaf.push(nm);
+            p = String(req.paths[i]);
+            f = openFile(p, req.uris ? req.uris[i] : null);
+            if (!f) {
+                missingNow.push(p.replace(/^.*[\/\\]/, "") + " - " + why(p, req.uris ? req.uris[i] : null));
+                continue;
+            }
+            nm = f.name;
+            want.push(f.fsName); leaf.push(nm);          // the host's own spelling, not ours
             if (prHas(bin, nm)) had[nm] = true;
+        }
+        if (!want.length) {
+            return '{"ok":true,"added":0,"reused":0,"placed":0,"missing":' + list(missingNow) +
+                   ',"failed":[],"nocomp":false}';
         }
         try { app.project.importFiles(want, true, bin, false); }
         catch (e) { return fail(e.toString()); }
 
-        var added = 0, reused = 0, placed = 0, missing = [], failed = [], landed = [];
+        var added = 0, reused = 0, placed = 0, missing = missingNow, failed = [], landed = [];
         for (i = 0; i < leaf.length; i++) {
             item = prHas(bin, leaf[i]);
             if (!item) { missing.push(leaf[i]); continue; }

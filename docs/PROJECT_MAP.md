@@ -135,6 +135,15 @@ named lists the user keeps themselves (`shelfColls` in localStorage): a clip can
 nothing moves on disk, and a group survives the folder it came from. Clicking ▶ on a tile opens
 the clip full-panel with a real `<video>`, walks the list with ‹ ›, and toggles its groups there.
 
+The panel finds files with Node and the host opens them with ExtendScript, and the two do not
+agree on how a name is spelled: `File()` reads its argument as URI notation, so `%`, `#` and any
+non-ASCII letter mean one thing on each side. `openFile()` tries the encoded path, the raw one,
+a backslash one and a percent-escaped one, and then stops spelling it altogether — it asks the
+`Folder` for its files and matches one, so the name is the host's own and never made a round
+trip. What it could not open is reported with the `fsName` it tried and whether the folder was
+there, because "not on disk" is a guess, and a wrong one when the panel listed the file a
+second ago.
+
 `host/shelf.jsx` is one script for both hosts. After Effects imports, reuses a clip already in the
 project instead of importing it twice, and adds the layer at `comp.time` inside one undo group;
 Premiere imports into a bin and overwrites onto the top video track at the playhead. After Effects
