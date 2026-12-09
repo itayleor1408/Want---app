@@ -99,8 +99,15 @@ a bar sits at the bottom with the count and the percentage — `Making previews 
 It disappears on its own when the queue drains, and the clips you are actually looking at jump
 the queue, so the top of the list fills in first.
 
-A clip Windows cannot decode is remembered as such and is not tried again; it keeps a plain icon
-and its name. Deleting `%APPDATA%\Shelf\thumbs` makes Shelf build them all again.
+Some clips the panel cannot decode at all. An iPhone records HEVC, and so do ProRes, MXF and
+HEIC: the panel can read the container — that is why it knows how long the clip runs — but it has
+no picture to draw, and the tile comes out empty. Explorer shows a frame for all of them, so Shelf
+asks Explorer's own thumbnail provider instead, through `host/thumbs.ps1`. One PowerShell handles
+the whole batch; the frames land in the same cache and look no different.
+
+If even Windows has no frame for a clip, the tile keeps its icon and says what the file is —
+`MOV`, `MXF` — with its length beside it, and Shelf does not try it again. Deleting
+`%APPDATA%\Shelf\thumbs` makes it build them all again.
 
 ## Why clicking and not dragging
 

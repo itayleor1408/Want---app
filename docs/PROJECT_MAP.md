@@ -132,8 +132,17 @@ it in localStorage because the saved frame no longer carries one. Afterwards `th
 jpeg and nothing is decoded at all. The queue runs two at a time; visible tiles are pushed to the
 front, `sweep()` fills the rest in the background, and `paintProgress()` shows the count and
 percentage in a bar at the bottom that lifts itself above the import bar (`--barh`, measured, not
-guessed) and takes itself away when the queue drains. A file Windows cannot decode goes into
-`shelfNoThumb` and is not tried again.
+guessed) and takes itself away when the queue drains.
+
+What the panel's Chromium cannot decode — HEVC off an iPhone, ProRes, MXF, HEIC — is where that
+would end, because the container still yields a duration and `videoWidth` is 0, so the clip looks
+present and draws as nothing. `draw()` stops the moment it sees that rather than sitting out its
+timeout, and the clip goes to `SHELLQ`. `shellRun()` writes `<key>\t<path>` lines and starts one
+PowerShell on `host/thumbs.ps1`, which asks `IShellItemImageFactory` for the frame Explorer shows
+and saves it into the same cache, printing `ok <key>` / `no <key>` as it goes so the progress bar
+keeps moving. One process for the whole batch: starting it costs about a second. Only what Windows
+could not draw either goes into `shelfNoThumb2` — a 2, because the first list was written before
+Windows was ever asked and holds clips that do work.
 
 `reveal()` opens Explorer with the file selected, over Node's `child_process` first, CEP's own
 `createProcess` second, and the default file handler last: explorer.exe exits 1 even when it

@@ -51,7 +51,7 @@ h1 b{font-size:13px;font-weight:700;color:var(--s);letter-spacing:0;white-space:
 .th img,.th video{width:100%;height:100%;object-fit:cover;display:block;background:var(--tile)}
 .tn{margin:6px 3px 0;font-size:11.5px;font-weight:700;line-height:1.25;color:var(--s2);unicode-bidi:plaintext;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .dur{position:absolute;inset-block-end:5px;inset-inline-end:5px;padding:2px 5px;border-radius:6px;background:rgba(0,0,0,.6);color:#fff;font-size:10.5px;font-weight:800;letter-spacing:-.01em;font-variant-numeric:tabular-nums;direction:ltr}
-.tag{position:absolute;inset-block-start:5px;inset-inline-start:5px;padding:2px 5px;border-radius:6px;background:rgba(0,0,0,.52);color:#fff;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.03em;direction:ltr}
+.tag{position:absolute;inset-block-end:5px;inset-inline-start:5px;padding:2px 5px;border-radius:6px;background:rgba(0,0,0,.52);color:#fff;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.03em;direction:ltr}
 .ck{position:absolute;inset:0;border-radius:inherit;background:color-mix(in srgb,var(--a) 34%,transparent);box-shadow:inset 0 0 0 3px var(--a);opacity:0;transition:opacity .2s}
 .ck i{position:absolute;inset-block-start:6px;inset-inline-end:6px;width:22px;height:22px;border-radius:50%;background:var(--a);color:#fff;display:grid;place-items:center;transform:scale(.5);transition:transform .3s var(--spring)}
 .tile.sel .ck{opacity:1}.tile.sel .ck i{transform:scale(1)}
@@ -565,7 +565,11 @@ function shown(){
  */
 const THUMB=320;
 let CDIR=null,QUEUE=[],BUSY=0,DONE=0,TOTAL=0,SWEPT=false;
-const NOPE=new Set(read('shelfNoThumb','[]'));       // what this machine cannot decode
+let SHELLQ=[],SHELLBUSY=false,NOSHELL=false;
+let CP=null;try{CP=require('child_process')}catch(e){}
+/* what neither Chromium nor Windows itself could draw. The name carries a 2 because the
+   first list was written before Windows was ever asked, so it holds clips that do work. */
+const NOPE=new Set(read('shelfNoThumb2','[]'));
 const META=read('shelfMeta','{}');                   // durations, which the cached frame loses
 
 function cacheDir(){
@@ -595,9 +599,17 @@ function saveThumb(c,dataUrl,dur){
   if(!d||!dataUrl)return;
   try{FS.writeFileSync(d+'/'+keyOf(c)+'.jpg',Buffer.from(dataUrl.slice(dataUrl.indexOf(',')+1),'base64'))}catch(e){}
 }
+/* Nothing could draw it. Say what it is and how long it runs, which is most of what a
+   thumbnail was for, rather than leave a bare icon sitting there. */
+function paintNone(box,c){
+  if(!box||!box.isConnected)return;
+  if(!box.querySelector('.tag'))box.appendChild(el('<span class="tag">'+c.ext+'</span>'));
+  const d=META[keyOf(c)];
+  if(d&&c.kind!=='image'&&!box.querySelector('.dur'))box.appendChild(el('<span class="dur">'+sec(d)+'</span>'));
+}
 function giveUp(c){
   NOPE.add(keyOf(c));
-  localStorage.setItem('shelfNoThumb',JSON.stringify([...NOPE].slice(-4000)));
+  localStorage.setItem('shelfNoThumb2',JSON.stringify([...NOPE].slice(-4000)));
 }
 function shrink(el,w,h){
   if(!w||!h)return'';
@@ -627,30 +639,33 @@ function draw(c){
     const url=fileUrl(c.path);
     if(c.kind==='image'){
       const img=new Image();
-      img.onload=()=>done({data:shrink(img,img.naturalWidth,img.naturalHeight)});
+      img.onload=()=>done({data:shrink(img,img.naturalWidth,img.naturalHeight)});   // HEIC lands in onerror
       img.onerror=()=>done({data:''});
       img.src=url;
       return;
     }
     const v=document.createElement('video');
     v.muted=true;v.preload='auto';v.playsInline=true;
-    let over=false;
+    let over=false,dur=0;
     const end=r=>{
       if(over)return;
       over=true;clearTimeout(timer);
       try{v.removeAttribute('src');v.load()}catch(e){}
       done(r);
     };
-    const timer=setTimeout(()=>end({data:''}),15000);
-    v.onerror=()=>end({data:''});
+    const timer=setTimeout(()=>end({data:'',dur:dur}),9000);
+    v.onerror=()=>end({data:'',dur:dur});
     v.onloadedmetadata=()=>{
+      dur=isFinite(v.duration)?v.duration:0;
+      /* No picture track this build can decode - HEVC off an iPhone, ProRes, MXF. The
+         container still gave us a duration, so hand the clip on rather than call it broken. */
+      if(!v.videoWidth||!v.videoHeight)return end({data:'',dur:dur});
       // a second in, unless the clip is shorter than that: black frames help nobody
-      const want=isFinite(v.duration)&&v.duration?Math.min(1,v.duration*0.25):0;
+      const want=dur?Math.min(1,dur*0.25):0;
       if(Math.abs(v.currentTime-want)<0.05)v.onseeked();
       else{try{v.currentTime=want}catch(e){v.onseeked()}}
     };
-    v.onseeked=()=>end({data:shrink(v,v.videoWidth,v.videoHeight),
-                        dur:isFinite(v.duration)?v.duration:0});
+    v.onseeked=()=>end({data:shrink(v,v.videoWidth,v.videoHeight),dur:dur});
     v.src=url;
   });
 }
@@ -661,16 +676,63 @@ function pump(){
     const job=QUEUE.shift();
     BUSY++;
     draw(job.c).then(r=>{
-      if(r.data){saveThumb(job.c,r.data,r.dur);paintThumb(job.box,r.data,job.c,r.dur)}
-      else giveUp(job.c);
-      BUSY--;DONE++;
+      saveThumb(job.c,r.data,r.dur);               // the duration is worth keeping either way
+      if(r.data){paintThumb(job.box,r.data,job.c,r.dur);DONE++}
+      else if(canShell())SHELLQ.push(job);         // Windows gets a turn before we give up
+      else{giveUp(job.c);paintNone(job.box,job.c);DONE++}
+      BUSY--;
       pump();
     });
   }
-  if(!BUSY&&!QUEUE.length&&TOTAL){
-    DONE=0;TOTAL=0;
+  /* Don't make the first screens wait for the whole library to be sorted through: once a
+     batch has gathered, send it, and send whatever is left when the queue runs dry. */
+  if(SHELLQ.length&&!SHELLBUSY&&(SHELLQ.length>=24||(!BUSY&&!QUEUE.length)))shellRun();
+  if(BUSY||QUEUE.length||SHELLBUSY||SHELLQ.length)return;
+  if(TOTAL){DONE=0;TOTAL=0;paintProgress()}
+}
+
+/* ---- the clips Chromium cannot decode -------------------------------------------------
+ * Explorer shows a frame for every one of them, so ask Explorer's own thumbnail provider.
+ * One PowerShell handles the whole batch: starting it costs about a second, and starting
+ * four hundred of them would cost the afternoon.
+ */
+function canShell(){
+  return !NOSHELL&&!!CP&&!!FS&&!!ROOT&&!!cacheDir()&&/win/i.test(navigator.platform||'win');
+}
+function shellRun(){
+  const dir=cacheDir(),jobs=SHELLQ;
+  SHELLQ=[];SHELLBUSY=true;
+  const left={},lines=[];
+  for(const j of jobs){const k=keyOf(j.c);left[k]=j;lines.push(k+'\t'+j.c.path.replace(/\//g,'\\'))}
+  const list=dir+'/queue.txt';
+  const over=()=>{
+    for(const k in left){giveUp(left[k].c);paintNone(left[k].box,left[k].c);DONE++}
+    SHELLBUSY=false;pump();
+  };
+  const ran=(line)=>{
+    const sp=line.indexOf(' ');if(sp<0)return;
+    const ok=line.slice(0,sp)==='ok',k=line.slice(sp+1).trim(),j=left[k];
+    if(!j)return;
+    delete left[k];DONE++;
+    if(ok)paintThumb(j.box,fileUrl(dir+'/'+k+'.jpg'),j.c);else{giveUp(j.c);paintNone(j.box,j.c)}
     paintProgress();
-  }
+  };
+  try{
+    FS.writeFileSync(list,lines.join('\r\n'),'utf8');
+    const ps=CP.spawn('powershell.exe',
+      ['-NoProfile','-Sta','-ExecutionPolicy','Bypass','-File',
+       (ROOT+'/host/thumbs.ps1').replace(/\//g,'\\'),
+       '-List',list.replace(/\//g,'\\'),
+       '-Out',dir.replace(/\//g,'\\'),
+       '-Size',String(THUMB)],{windowsHide:true});
+    let buf='';
+    ps.stdout.on('data',d=>{
+      buf+=d;let i;
+      while((i=buf.indexOf('\n'))>=0){ran(buf.slice(0,i).trim());buf=buf.slice(i+1)}
+    });
+    ps.on('error',()=>{NOSHELL=true;over()});
+    ps.on('close',()=>{if(buf.trim())ran(buf.trim());over()});
+  }catch(e){NOSHELL=true;over()}
 }
 function enqueue(c,box,first){
   if(c.demo||NOPE.has(keyOf(c)))return false;
@@ -732,11 +794,18 @@ function thumb(box,c){
     img.src=fileUrl(c.path);
     return;
   }
+  const d=META[keyOf(c)];
+  if(d)box.appendChild(el('<span class="dur">'+sec(d)+'</span>'));
   const v=document.createElement('video');
   v.muted=true;v.preload='metadata';v.playsInline=true;
-  v.onloadeddata=()=>{keep(box);box.prepend(v);
-    if(v.duration&&isFinite(v.duration))box.appendChild(el('<span class="dur">'+sec(v.duration)+'</span>'))};
-  v.onerror=()=>{box.appendChild(el('<span class="tag">'+c.ext+'</span>'))};
+  v.onloadeddata=()=>{
+    // no picture track it can decode: keep the icon rather than show an empty black box
+    if(!v.videoWidth||!v.videoHeight)return;
+    keep(box);box.prepend(v);
+    const n=d||(isFinite(v.duration)?v.duration:0);
+    if(n)box.appendChild(el('<span class="dur">'+sec(n)+'</span>'));
+  };
+  v.onerror=()=>{if(!box.querySelector('.tag'))box.appendChild(el('<span class="tag">'+c.ext+'</span>'))};
   v.src=fileUrl(c.path)+'#t=1';
 }
 
