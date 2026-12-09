@@ -123,11 +123,11 @@ _none_
 
 `head`:16
 
-## shelf/index.html (1063 lines, 56 symbols)
+## shelf/index.html (1166 lines, 62 symbols)
 
-`t`:329, `es`:334, `esc`:335, `host`:336, `canRead`:347, `readDir`:349, `stat`:355, `fileUrl`:360, `ext`:366, `read`:371, `saveF`:374, `saveL`:375, `saveC`:376, `coll`:377, `collsOf`:378, `scan`:380, `loose`:397, `load`:408, `demo`:430, `demoLib`:436, `$`:448, `el`:449, `sec`:450, `shown`:464, `keep`:486, `thumb`:488, `paint`:513, `paintFolders`:588, `clearSel`:607, `paintHead`:611, `paintBar`:618, `toast`:638, `addFolder`:645, `frow`:657, `addFiles`:672, `paintSheet`:687, `sheet`:712, `reveal`:720, `isPath`:749, `pathsIn`:751, `nameOf`:761, `harvest`:766, `fragments`:787, `parseGroups`:810, `candidates`:831, `sniff`:862, `take`:877, `importGroups`:890, `addToColl`:916, `newColl`:921, `paintPick`:925, `pick`:937, `preview`:944, `paintMute`:990, `shut`:997, `doImport`:1004
+`t`:353, `es`:358, `esc`:359, `uriPath`:362, `loadHost`:366, `ensureHost`:374, `host`:385, `canRead`:396, `readDir`:398, `stat`:404, `fileUrl`:409, `ext`:415, `read`:420, `saveF`:423, `saveL`:424, `saveC`:425, `coll`:426, `collsOf`:427, `scan`:429, `loose`:446, `load`:457, `demo`:479, `demoLib`:485, `$`:497, `el`:498, `sec`:499, `shown`:513, `keep`:535, `thumb`:537, `paint`:562, `paintFolders`:637, `clearSel`:656, `paintHead`:660, `paintBar`:667, `toast`:687, `addFolder`:697, `frow`:709, `addFiles`:724, `paintSheet`:739, `sheet`:764, `reveal`:772, `isPath`:801, `pathsIn`:803, `nameOf`:813, `harvest`:818, `fragments`:839, `parseGroups`:862, `candidates`:883, `sniff`:914, `take`:929, `importGroups`:942, `addToColl`:968, `newColl`:973, `paintPick`:977, `pick`:989, `preview`:996, `paintMute`:1042, `shut`:1049, `report`:1059, `paintDetail`:1073, `detail`:1087, `doImport`:1094
 
-## shelf/host/shelf.jsx (112 lines, 0 symbols)
+## shelf/host/shelf.jsx (197 lines, 0 symbols)
 
 _none_
 

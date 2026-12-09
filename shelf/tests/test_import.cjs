@@ -65,5 +65,19 @@ is('file urls', parseGroups(JSON.stringify([{name:'G',paths:['file:///D:/a.mp4']
 // 11. a bare name with no separator is not a path
 is('needs a folder', parseGroups(JSON.stringify([{name:'G',paths:['a.mp4']}])), []);
 
+// ---- the path a host actually receives ----
+const uriPath=new Function('return '+src.slice(src.indexOf('function uriPath'),src.indexOf('let ROOT=')))();
+is('plain path untouched', uriPath('D:/Footage/a.mp4'), 'D:/Footage/a.mp4');
+is('spaces survive', uriPath('D:/My Footage/a b.mp4'), 'D:/My%20Footage/a%20b.mp4');
+is('percent is escaped, not read as one', uriPath('D:/F/100%25.mp4'), 'D:/F/100%2525.mp4');
+is('hash is escaped', uriPath('D:/F/take#3.mov'), 'D:/F/take%233.mov');
+is('hebrew is escaped', uriPath('D:/F/\u05e6\u05d9\u05dc\u05d5\u05dd.mp4'),
+   'D:/F/%D7%A6%D7%99%D7%9C%D7%95%D7%9D.mp4');
+is('backslashes stay separators', uriPath('D:\\My F\\a.mp4'), 'D:\\My%20F\\a.mp4');
+// and decoding it the way File() does must give the original back
+for(const p of ['D:/Footage/a.mp4','D:/My Footage/a b.mp4','D:/F/100%.mp4','D:/F/take#3.mov',
+                'D:/F/\u05e6\u05d9\u05dc\u05d5\u05dd.mp4','D:\\My F\\a.mp4'])
+  is('round trip '+p, decodeURIComponent(uriPath(p)), p);
+
 console.log((fail?'':'all ')+pass+' checks passed'+(fail?', '+fail+' FAILED':''));
 process.exit(fail?1:0);

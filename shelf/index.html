@@ -79,7 +79,7 @@ h1 b{font-size:13px;font-weight:700;color:var(--s);letter-spacing:0;white-space:
 .frow .fc,.crow .fc{flex:1;min-width:0;display:block}
 .frow .fn,.frow .fp,.crow .fn,.crow .fp{display:block}
 .frow .fn{font-size:14.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.frow .fp{font-size:11.5px;font-weight:600;color:var(--s);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:ltr;text-align:start;margin-top:1px}
+.frow .fp{font-size:11.5px;font-weight:600;color:var(--s);white-space:normal;direction:ltr;text-align:start;margin-top:1px;overflow-wrap:anywhere}
 :root[dir=rtl] .frow .fp{text-align:end}
 .crow .fp{direction:inherit}
 .frow .fx{width:30px;height:30px;border-radius:50%;background:var(--fl);display:grid;place-items:center;color:var(--s);flex:none}
@@ -124,6 +124,11 @@ h1 b.hot{color:var(--a)}
 @media(hover:none){.pb{opacity:.85}}
 
 /* group picker */
+#det{position:fixed;inset:0;z-index:36;display:flex;flex-direction:column;justify-content:flex-end;background:rgba(0,0,0,.4);opacity:0;transition:opacity .3s}
+#det.o{opacity:1}
+#det>div{background:var(--sheet);border-radius:26px 26px 0 0;padding:18px 18px 22px;max-height:82%;overflow-y:auto;scrollbar-width:none;transform:translateY(100%);transition:transform .4s var(--ease-out)}
+#det.o>div{transform:none}
+#det h2{font-size:18px;font-weight:800;letter-spacing:-.02em;margin:0 0 3px}
 #pick{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;justify-content:flex-end;background:rgba(0,0,0,.4);opacity:0;transition:opacity .3s}
 #pick.o{opacity:1}
 #pick>div{background:var(--sheet);border-radius:26px 26px 0 0;padding:18px 18px 22px;max-height:82%;overflow-y:auto;scrollbar-width:none;transform:translateY(100%);transition:transform .4s var(--ease-out)}
@@ -177,9 +182,10 @@ h1 b.hot{color:var(--a)}
 
 /* toast */
 #toast{position:fixed;inset-inline:0;inset-block-end:0;z-index:45;display:flex;justify-content:center;padding:0 16px calc(20px + env(safe-area-inset-bottom));pointer-events:none}
-#toast span{max-width:100%;padding:11px 17px;border-radius:15px;background:var(--t);color:var(--bg);font-size:14px;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.25);opacity:0;transform:translateY(14px) scale(.96);transition:opacity .25s,transform .35s var(--spring)}
+#toast span{max-width:100%;padding:11px 17px;border-radius:15px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;background:var(--t);color:var(--bg);font-size:14px;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.25);opacity:0;transform:translateY(14px) scale(.96);transition:opacity .25s,transform .35s var(--spring)}
 #toast.o span{opacity:1;transform:none}
 #toast.bad span{background:var(--r);color:#fff}
+#toast.tap span{pointer-events:auto;cursor:pointer}
 </style>
 </head>
 <body>
@@ -252,6 +258,12 @@ h1 b.hot{color:var(--a)}
   </div>
 </div>
 
+<div id="det" hidden><div>
+  <h2 id="dt2"></h2>
+  <div id="dlist"></div>
+  <button class="wide" id="dtx"></button>
+</div></div>
+
 <div id="toast"><span></span></div>
 
 <script>
@@ -289,8 +301,14 @@ const WORDS={
   imp:n=>'ייבוא '+n,impOne:'ייבוא',
   barn:{project:'הקליפים ייכנסו לפרויקט, בתוך תיקייה בשם Shelf.',place:'הקליפים ייכנסו לפרויקט וגם יונחו בטיימליין, במקום שהסמן נמצא בו.',placeAE:'הקליפים ייכנסו לפרויקט וגם יונחו בקומפוזיציה הפתוחה, במקום שהסמן נמצא בו.'},
   working:'מייבא…',noHost:'אין חיבור לאפטר אפקט. תפתח את הפאנל מתוך האפליקציה.',
+  noLink:'אין תגובה מאפטר אפקט. תסגור ותפתח את הפאנל מהתפריט Window.',
+  nAdded:n=>n+' יובאו',nReused:n=>n+' כבר היו בפרויקט',nPlaced:n=>n+' הונחו',
+  noComp:'אין קומפוזיציה פתוחה',
+  nMissing:n=>n+' לא נמצאו בדיסק',nothingDone:'לא נכנס כלום',
+  nTrouble:n=>n===1?'קליף אחד לא נכנס':n+' לא נכנסו',tapWhy:'פרטים',
+  whatHappened:'מה קרה בייבוא',gone:'הקובץ לא נמצא בדיסק',hostSaid:'אפטר אפקט החזיר:',
   demo:'תצוגה לדוגמה — מריצים את זה מתוך אפטר אפקט או פרימייר כדי לראות את הבירולים שלך.',
-  done:s=>'יובאו '+s,failed:'הייבוא נכשל',gone:'התיקייה לא נמצאת יותר',all:'הכול'},
+  failed:'הייבוא נכשל',goneFolder:'התיקייה לא נמצאת יותר',all:'הכול'},
  en:{dir:'ltr',name:'Shelf',search:'Search your b-roll',clips:n=>n===1?'1 clip':n+' clips',
   of:(n,m)=>n+' of '+m, boxTitle:'B-roll folders',
   foldersWhy:'What the list is made of: whole folders, single files, and the groups you sort clips into. All of it is remembered, so it is still here next time you open After Effects.',
@@ -322,8 +340,14 @@ const WORDS={
   imp:n=>'Import '+n,impOne:'Import',
   barn:{project:'Clips land in the project, inside a bin called Shelf.',place:'Clips land in the project and on the timeline, where the playhead is.',placeAE:'Clips land in the project and in the open comp, where the playhead is.'},
   working:'Importing…',noHost:'No link to the Adobe app. Open the panel from inside it.',
+  noLink:'The Adobe app is not answering. Close the panel and open it again from the Window menu.',
+  nAdded:n=>n+' imported',nReused:n=>n+' already in the project',nPlaced:n=>n+' placed',
+  noComp:'no comp open',
+  nMissing:n=>n+' not found on disk',nothingDone:'Nothing went in',
+  nTrouble:n=>n===1?'1 clip did not go in':n+' did not go in',tapWhy:'details',
+  whatHappened:'What happened',gone:'Not on disk any more',hostSaid:'The app said:',
   demo:'Showing an example. Run this inside After Effects or Premiere to see your own b-roll.',
-  done:s=>'Imported '+s,failed:'The import failed',gone:'That folder is not there any more',all:'All'}};
+  failed:'The import failed',goneFolder:'That folder is not there any more',all:'All'}};
 let LANG=localStorage.getItem('shelfLang')||((navigator.language||'').startsWith('he')?'he':'en');
 if(!WORDS[LANG])LANG='en';
 const t=(k,...a)=>{const v=WORDS[LANG][k];return typeof v==='function'?v(...a):v};
@@ -333,11 +357,36 @@ const CEP=!!(window.__adobe_cep__);
 let HOST='';
 function es(script){return new Promise(r=>{if(!CEP)return r(null);try{window.__adobe_cep__.evalScript(script,v=>r(v))}catch(e){r(null)}})}
 function esc(p){return String(p).replace(/\\/g,'\\\\').replace(/"/g,'\\"')}
+/* File() URI-decodes whatever it is handed, so a path holding %, # or Hebrew only survives
+   encoded. The separators are left alone so it stays a path. */
+function uriPath(p){
+  return String(p).split(/([\/\\:])/).map(x=>/^[\/\\:]$/.test(x)?x:encodeURIComponent(x)).join('');
+}
+let ROOT='';
+async function loadHost(){
+  if(!ROOT)return false;
+  await es('$.evalFile(File("'+uriPath(ROOT+'/host/shelf.jsx')+'"))');
+  return true;
+}
+/* The script is evaluated once when the panel opens, but the host's engine does not always
+   still hold it later - a restart, another panel, a reload - and the only symptom is that an
+   import silently does nothing. So ask before every import, and load it again if it is gone. */
+async function ensureHost(){
+  for(let i=0;i<2;i++){
+    const r=await es('(typeof Shelf!=="undefined"&&Shelf&&Shelf.host)?Shelf.host():""');
+    if(r&&r.indexOf('"ok":true')>=0){
+      try{HOST=JSON.parse(r).host||HOST}catch(e){}
+      return true;
+    }
+    if(!await loadHost())return false;
+  }
+  return false;
+}
 async function host(){
   if(!CEP)return'';
   try{HOST=JSON.parse(window.__adobe_cep__.getHostEnvironment()).appName||''}catch(e){}
-  const root=(window.__adobe_cep__.getSystemPath?window.__adobe_cep__.getSystemPath('extension'):'')||'';
-  if(root)await es('$.evalFile("'+esc(root+'/host/shelf.jsx')+'")');
+  ROOT=(window.__adobe_cep__.getSystemPath?window.__adobe_cep__.getSystemPath('extension'):'')||'';
+  await ensureHost();
   return HOST;
 }
 /* Node is how we read the disk. CEP's own fs is the fallback when --enable-nodejs did not take. */
@@ -422,7 +471,7 @@ function load(){
     out.sort((a,b)=>b.time-a.time||a.name.localeCompare(b.name));
     LIB=out;LOADING=false;DEMO=false;
     paint();
-    if(gone.length)toast(t('gone')+' · '+gone.join(', '),true);
+    if(gone.length)toast(t('goneFolder')+' · '+gone.join(', '),true);
   },16);
 }
 
@@ -635,10 +684,13 @@ function paintBar(){
 }
 
 let tid=0;
-function toast(msg,bad){
-  const b=$('#toast');b.classList.toggle('bad',!!bad);
-  b.firstElementChild.textContent=msg;b.classList.add('o');
-  clearTimeout(tid);tid=setTimeout(()=>b.classList.remove('o'),bad?4200:2600);
+function toast(msg,bad,tap){
+  const b=$('#toast');
+  b.classList.toggle('bad',!!bad);
+  b.classList.toggle('tap',!!tap);
+  b.firstElementChild.textContent=msg+(tap?' · '+t('tapWhy'):'');
+  b.classList.add('o');
+  clearTimeout(tid);tid=setTimeout(()=>b.classList.remove('o'),tap?7000:(bad?4200:2600));
 }
 
 /* ---------- doing things ---------- */
@@ -658,10 +710,10 @@ function frow(ico,name,sub,onX,onName){
   const r=el('<div class="frow"><span class="fi">'+ico+'</span>'+
     '<span class="fc"><span class="fn"></span><span class="fp"></span></span>'+
     (onName?'<button class="fx fe" title="'+t('rename')+'"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5 19.5 9.5M4 20l1-4.5L16 4.5a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19z"/></svg></button>':'')+
-    '<button class="fx" title="'+t('remove')+'"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>');
+    (onX?'<button class="fx" title="'+t('remove')+'"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>':'')+'</div>');
   r.querySelector('.fn').textContent=name;
   r.querySelector('.fp').textContent=sub;
-  r.querySelectorAll('.fx')[onName?1:0].onclick=onX;
+  if(onX)r.querySelectorAll('.fx')[onName?1:0].onclick=onX;
   if(onName)r.querySelector('.fe').onclick=()=>{
     const n=prompt(t('rename'),name);
     if(n&&n.trim()&&n.trim()!==name)onName(n.trim());
@@ -1001,17 +1053,65 @@ function shut(){
   PV=-1;
 }
 
+/* Say what actually happened to the clips, one count at a time. "It did not work" is not
+   something anybody can act on, and most of the time it is not even true: something went in. */
+let DETAIL=null;
+function report(r,only){
+  const bits=[];
+  if(r.added)bits.push(t('nAdded',r.added));
+  if(r.reused)bits.push(t('nReused',r.reused));
+  if(r.placed)bits.push(t('nPlaced',r.placed));
+  if(r.nocomp&&MODE==='place')bits.push(t('noComp'));
+  const miss=(r.missing||[]),bad=(r.failed||[]);
+  const n=miss.length+bad.length;
+  DETAIL=n?{miss:miss,bad:bad}:null;
+  if(r.added||r.reused){if(!only)SEL.clear();paint()}
+  toast((bits.join(' · ')||t('nothingDone'))+(n?' · '+t('nTrouble',n):''),
+        !!n||!(r.added||r.reused), n>0);
+}
+
+function paintDetail(){
+  $('#dt2').textContent=t('whatHappened');
+  $('#dtx').textContent=t('close');
+  const box=$('#dlist');box.innerHTML='';
+  if(!DETAIL)return;
+  const natural=r=>{r.querySelector('.fp').style.direction='inherit';return r};
+  for(const n of DETAIL.miss)
+    box.appendChild(natural(frow(icon.file,String(n),t('gone'),null)));
+  for(const line of DETAIL.bad){
+    const cut=String(line).indexOf(' - ');
+    box.appendChild(natural(frow(icon.file,cut>0?line.slice(0,cut):line,
+      cut>0?t('hostSaid')+' '+line.slice(cut+3):t('hostSaid'),null)));
+  }
+}
+function detail(open){
+  const d=$('#det');
+  if(open){paintDetail();$('#toast').classList.remove('o');clearTimeout(tid);
+    d.hidden=false;requestAnimationFrame(()=>d.classList.add('o'))}
+  else{d.classList.remove('o');setTimeout(()=>d.hidden=true,320)}
+}
+
 async function doImport(only){
   const paths=only?[only]:[...SEL];
   if(!paths.length)return;
   if(!CEP){toast(t('noHost'),true);return}
   const imp=$('#imp');imp.disabled=true;
   toast(t('working'));
-  const req=JSON.stringify({paths:paths.map(p=>p.replace(/\//g,HOST==='PPRO'?'\\':'/')),place:MODE==='place',bin:'Shelf'});
-  const raw=await es('Shelf.importFiles('+JSON.stringify(req)+')');
-  let r=null;try{r=JSON.parse(raw)}catch(e){}
-  if(r&&r.ok){if(!only)SEL.clear();paint();toast(t('done',r.v))}
-  else{imp.disabled=false;toast(t('failed')+((r&&r.v)?' · '+r.v:(raw?' · '+String(raw).slice(0,90):'')),true)}
+  let r=null,raw='';
+  try{
+    if(!await ensureHost()){toast(t('noLink'),true);return}
+    const req=JSON.stringify({
+      paths:paths.map(p=>HOST==='PPRO'?p.replace(/\//g,'\\'):p),
+      uris:paths.map(uriPath),
+      place:MODE==='place',bin:'Shelf'});
+    raw=await es('Shelf.importFiles('+JSON.stringify(req)+')');
+    try{r=JSON.parse(raw)}catch(e){}
+  }finally{imp.disabled=false}
+  if(!r||!r.ok){
+    toast(t('failed')+((r&&r.why)?' · '+r.why:(raw?' · '+String(raw).slice(0,110):'')),true);
+    return;
+  }
+  report(r,only);
 }
 
 /* ---------- wiring ---------- */
@@ -1034,6 +1134,9 @@ $('#pkgo').onclick=()=>{const n=$('#pkn').value.trim();if(!n)return;newColl(n,[.
 $('#pkn').onkeydown=e=>{if(e.key==='Enter')$('#pkgo').click()};
 $('#pkx').onclick=()=>pick(false);
 $('#pick').onclick=e=>{if(e.target.id==='pick')pick(false)};
+$('#toast').onclick=()=>{if(DETAIL)detail(true)};
+$('#dtx').onclick=()=>detail(false);
+$('#det').onclick=e=>{if(e.target.id==='det')detail(false)};
 $('#pvx').onclick=shut;
 $('#pvp').onclick=()=>{const c=shown()[PV];if(c)reveal(c.path)};
 $('#pvmute').onclick=()=>{MUTE=!MUTE;localStorage.setItem('shelfMute',MUTE?'1':'0');
@@ -1049,7 +1152,7 @@ $('#scroll').onclick=e=>{if(e.target===$('#scroll'))clearSel()};
 addEventListener('resize',paintBar);
 addEventListener('keydown',e=>{
   if(e.key==='Enter'&&SEL.size&&$('#prev').hidden){doImport();return}
-  if(e.key==='Escape'){if(!$('#prev').hidden)shut();else if(!$('#pick').hidden)pick(false);else if(!$('#sheet').hidden)sheet(false);else clearSel()}
+  if(e.key==='Escape'){if(!$('#det').hidden)detail(false);else if(!$('#prev').hidden)shut();else if(!$('#pick').hidden)pick(false);else if(!$('#sheet').hidden)sheet(false);else clearSel()}
   if((e.ctrlKey||e.metaKey)&&e.key==='a'){e.preventDefault();shown().forEach(c=>SEL.add(c.path));paint()}
   if($('#prev').hidden)return;
   if(e.key==='ArrowRight')preview(PV+(WORDS[LANG].dir==='rtl'?-1:1));

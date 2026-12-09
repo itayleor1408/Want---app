@@ -37,6 +37,10 @@ Nothing runs in the background: it is only a panel. No Python, no agent, no acco
 
 A clip already in the project is reused rather than imported twice.
 
+After an import Shelf says what happened — how many went in, how many were already there, how
+many were placed. If any clip did not make it, the message says so and opens a list naming each
+one and what the Adobe app said about it. One unreadable clip never stops the others.
+
 ## Groups
 
 A group is a list with a name you chose — `Openers`, `City at night`, whatever you work in.
@@ -89,6 +93,10 @@ missing, the unsigned-panel switch did not take: run the installer again and wat
 
 **The list is empty but the folder has clips in it.** The panel needs Node to read the disk.
 Check that `CSXS/manifest.xml` still carries `--enable-nodejs`; reinstalling restores it.
+
+**Import says "The Adobe app is not answering."** The panel re-loads its host script before
+every import, so this means the app itself is busy or the panel lost its connection. Close the
+panel and open it again from the Window menu.
 
 **Thumbnails stay as grey icons.** The frame is read straight off disk, and some codecs
 (ProRes, most MXF) have no decoder in the panel's browser. The clip still imports normally.

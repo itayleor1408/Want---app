@@ -4,107 +4,192 @@
  *  the active comp at the playhead; Premiere imports into the project and can drop it on the
  *  active sequence. After Effects cannot accept a drag from a panel at all (Adobe never built
  *  that API), so clicking is the way in, and it is placed exactly where the playhead is.
+ *
+ *  Everything here reports per file. One clip the host will not read must not take the other
+ *  nine down with it, and "it did not work" is not an answer anybody can act on.
  */
 var Shelf = (function () {
 
     function isAE() { return (BridgeTalk.appName === "aftereffects"); }
 
-    function esc(s) { return String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"'); }
-
-    function reply(ok, data) {
-        return '{"ok":' + (ok ? "true" : "false") + ',"v":"' + esc(data === undefined ? "" : data) + '"}';
+    /* JSON by hand: ExtendScript has no JSON, and a raw filename carries quotes, backslashes,
+       newlines and Hebrew, any of which would hand the panel something it cannot parse. */
+    function esc(s) {
+        s = String(s);
+        var out = "", i, c, code;
+        for (i = 0; i < s.length; i++) {
+            c = s.charAt(i); code = s.charCodeAt(i);
+            if (c === '"' || c === "\\") out += "\\" + c;
+            else if (code < 32 || code > 126) out += "\\u" + ("000" + code.toString(16)).slice(-4);
+            else out += c;
+        }
+        return out;
     }
+    function q(s) { return '"' + esc(s) + '"'; }
+    function list(a) {
+        var out = [], i;
+        for (i = 0; i < a.length; i++) out.push(q(a[i]));
+        return "[" + out.join(",") + "]";
+    }
+    function fail(msg) { return '{"ok":false,"why":' + q(msg) + "}"; }
 
-    // ---------- After Effects ----------
-    function aeFind(path) {                       // already imported? then reuse it
-        for (var i = 1; i <= app.project.numItems; i++) {
-            var it = app.project.item(i);
-            if (it instanceof FootageItem && it.file && it.file.fsName === path) return it;
+    /* A path reaches us twice: once as the panel read it, once URI-encoded. File() URI-decodes
+       whatever it is given, so a name holding % or # or Hebrew only survives the encoded one -
+       and a path that needs no encoding only survives the raw one. Try every shape. */
+    function openFile(raw, uri) {
+        var tries = [uri, raw, String(raw).replace(/\//g, "\\")], i, f;
+        for (i = 0; i < tries.length; i++) {
+            if (!tries[i]) continue;
+            try { f = new File(tries[i]); if (f && f.exists) return f; } catch (e) {}
         }
         return null;
     }
 
-    function aeImport(paths, place, binName) {
-        var comp = app.project.activeItem;
-        var canPlace = place && (comp instanceof CompItem);
-        var folder = null;
-        if (binName) {
-            for (var i = 1; i <= app.project.numItems; i++) {
-                var it = app.project.item(i);
-                if (it instanceof FolderItem && it.name === binName) { folder = it; break; }
-            }
-            if (!folder) folder = app.project.items.addFolder(binName);
+    function same(a, b) {
+        return String(a).replace(/\\/g, "/").toLowerCase() === String(b).replace(/\\/g, "/").toLowerCase();
+    }
+
+    // ---------- After Effects ----------
+    function aeFind(file) {                       // already imported? then reuse it
+        var i, it;
+        for (i = 1; i <= app.project.numItems; i++) {
+            it = app.project.item(i);
+            try {
+                if (it instanceof FootageItem && it.file && same(it.file.fsName, file.fsName)) return it;
+            } catch (e) {}
         }
-        var placed = 0, added = 0;
-        for (var p = 0; p < paths.length; p++) {
-            var f = new File(paths[p]);
-            if (!f.exists) continue;
-            var item = aeFind(f.fsName);
-            if (!item) {
-                var io = new ImportOptions(f);
-                if (io.canImportAs(ImportAsType.FOOTAGE)) io.importAs = ImportAsType.FOOTAGE;
-                item = app.project.importFile(io);
-                added++;
-                if (folder) item.parentFolder = folder;
+        return null;
+    }
+
+    function aeFolder(name) {
+        var i, it;
+        if (!name) return null;
+        for (i = 1; i <= app.project.numItems; i++) {
+            it = app.project.item(i);
+            if (it instanceof FolderItem && it.name === name) return it;
+        }
+        return app.project.items.addFolder(name);
+    }
+
+    function aeImport(req) {
+        var comp = app.project.activeItem;
+        var wantPlace = !!req.place;
+        var canPlace = wantPlace && (comp instanceof CompItem);
+        var folder = aeFolder(req.bin);
+        var added = 0, reused = 0, placed = 0, missing = [], failed = [], names = [];
+        var i, f, item, io, layer, p;
+
+        for (i = 0; i < req.paths.length; i++) {
+            p = req.paths[i];
+            f = openFile(p, req.uris ? req.uris[i] : null);
+            if (!f) { missing.push(String(p).replace(/^.*[\/\\]/, "")); continue; }
+            names.push(f.name);
+            try {
+                item = aeFind(f);
+                if (item) reused++;
+                else {
+                    io = new ImportOptions(f);
+                    if (io.canImportAs(ImportAsType.FOOTAGE)) io.importAs = ImportAsType.FOOTAGE;
+                    item = app.project.importFile(io);
+                    added++;
+                    if (folder) { try { item.parentFolder = folder; } catch (e2) {} }
+                }
+            } catch (e) {
+                failed.push(f.name + " - " + e.toString().replace(/^Error:?\s*/i, ""));
+                continue;
             }
             if (canPlace) {
-                var layer = comp.layers.add(item);
-                layer.startTime = comp.time;        // at the playhead, not at zero
-                placed++;
+                try {
+                    layer = comp.layers.add(item);
+                    layer.startTime = comp.time;        // at the playhead, not at zero
+                    placed++;
+                } catch (e3) {
+                    failed.push(f.name + " - " + e3.toString().replace(/^Error:?\s*/i, ""));
+                }
             }
         }
-        return reply(true, added + " imported, " + placed + " placed");
+        return '{"ok":true,"added":' + added + ',"reused":' + reused + ',"placed":' + placed +
+               ',"missing":' + list(missing) + ',"failed":' + list(failed) +
+               ',"nocomp":' + (wantPlace && !canPlace ? "true" : "false") + "}";
     }
 
     // ---------- Premiere ----------
     function prFindBin(name) {
-        var root = app.project.rootItem;
-        for (var i = 0; i < root.children.numItems; i++) {
-            var c = root.children[i];
+        var root = app.project.rootItem, i, c;
+        if (!name) return root;
+        for (i = 0; i < root.children.numItems; i++) {
+            c = root.children[i];
             if (c.type === 2 && c.name === name) return c;      // 2 = BIN
         }
         return root.createBin(name);
     }
 
-    function prImport(paths, place, binName) {
-        var bin = binName ? prFindBin(binName) : app.project.rootItem;
-        var before = bin.children.numItems;
-        app.project.importFiles(paths, true, bin, false);
-        var added = bin.children.numItems - before;
-        var placed = 0;
-        if (place) {
+    function prHas(bin, name) {
+        var i;
+        for (i = 0; i < bin.children.numItems; i++) {
+            if (bin.children[i].name === name) return bin.children[i];
+        }
+        return null;
+    }
+
+    function prImport(req) {
+        var bin = prFindBin(req.bin);
+        var want = [], leaf = [], i, p, nm, had = {}, item;
+        for (i = 0; i < req.paths.length; i++) {
+            p = String(req.paths[i]).replace(/\//g, "\\");
+            nm = p.replace(/^.*[\/\\]/, "");
+            want.push(p); leaf.push(nm);
+            if (prHas(bin, nm)) had[nm] = true;
+        }
+        try { app.project.importFiles(want, true, bin, false); }
+        catch (e) { return fail(e.toString()); }
+
+        var added = 0, reused = 0, placed = 0, missing = [], failed = [], landed = [];
+        for (i = 0; i < leaf.length; i++) {
+            item = prHas(bin, leaf[i]);
+            if (!item) { missing.push(leaf[i]); continue; }
+            if (had[leaf[i]]) reused++; else added++;
+            landed.push(item);
+        }
+
+        if (req.place) {
             var seq = app.project.activeSequence;
-            if (seq) {
-                var at = seq.getPlayerPosition();
-                for (var i = before; i < bin.children.numItems; i++) {
-                    var track = seq.videoTracks[seq.videoTracks.numTracks - 1];
-                    try { track.overwriteClip(bin.children[i], at.seconds); placed++; } catch (e) {}
-                }
+            if (!seq) {
+                return '{"ok":true,"added":' + added + ',"reused":' + reused + ',"placed":0,"missing":' +
+                       list(missing) + ',"failed":' + list(failed) + ',"nocomp":true}';
+            }
+            var at = seq.getPlayerPosition();
+            var track = seq.videoTracks[seq.videoTracks.numTracks - 1];
+            for (i = 0; i < landed.length; i++) {
+                try { track.overwriteClip(landed[i], at.seconds); placed++; }
+                catch (e4) { failed.push(landed[i].name + " - " + e4.toString().replace(/^Error:?\s*/i, "")); }
             }
         }
-        return reply(true, added + " imported, " + placed + " placed");
+        return '{"ok":true,"added":' + added + ',"reused":' + reused + ',"placed":' + placed +
+               ',"missing":' + list(missing) + ',"failed":' + list(failed) + ',"nocomp":false}';
     }
 
     // ---------- what the panel calls ----------
     return {
-        host: function () { return reply(true, isAE() ? "AEFT" : "PPRO"); },
+        host: function () { return '{"ok":true,"host":' + q(isAE() ? "AEFT" : "PPRO") + "}"; },
 
         importFiles: function (json) {
             var req;
-            try { req = eval("(" + json + ")"); } catch (e) { return reply(false, "bad request"); }
-            if (!req || !req.paths || !req.paths.length) return reply(false, "nothing to import");
+            try { req = eval("(" + json + ")"); } catch (e) { return fail("bad request"); }
+            if (!req || !req.paths || !req.paths.length) return fail("nothing to import");
             var label = "Shelf: import " + req.paths.length + " clip" + (req.paths.length > 1 ? "s" : "");
+            var open = false;
             try {
                 if (isAE()) {
-                    app.beginUndoGroup(label);
-                    var r = aeImport(req.paths, req.place, req.bin);
-                    app.endUndoGroup();
+                    app.beginUndoGroup(label); open = true;
+                    var r = aeImport(req);
+                    app.endUndoGroup(); open = false;
                     return r;
                 }
-                return prImport(req.paths, req.place, req.bin);
+                return prImport(req);
             } catch (e) {
-                try { if (isAE()) app.endUndoGroup(); } catch (e2) {}
-                return reply(false, e.toString());
+                if (open) { try { app.endUndoGroup(); } catch (e2) {} }
+                return fail(e.toString());
             }
         }
     };
