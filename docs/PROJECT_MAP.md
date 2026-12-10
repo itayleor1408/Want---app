@@ -110,6 +110,14 @@ session aimed at Spotify. `spotify.py` is only the fallback for music playing on
 (Premium-only, Spotify's rule). The server binds to `127.0.0.1`, refuses any web-page `Origin`, and
 never sends the stored refresh token to the panel.
 
+Turning Spotify down is the one thing Hush does that outlives it. `release()` gives the level
+back on the way out, but a killed process never gets there, and the slider it moved is a per-app
+one in the Windows mixer that nobody thinks to look at — the symptom is simply that Spotify has
+no sound any more. So `settings.hold()` writes the level to `held.json` before the first step
+down and `unhold()` deletes it the moment it is given back; on startup `_volume()` finds the note,
+reads the current level as ours rather than the user's, and puts theirs back before doing anything
+else.
+
 ## Shelf (`shelf/`): your b-roll, listed inside the Adobe app
 
 ```mermaid

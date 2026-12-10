@@ -5,6 +5,11 @@ from pathlib import Path
 
 CONF_DIR = Path(os.environ.get("APPDATA") or Path.home() / ".config") / "Hush"
 CONF = CONF_DIR / "config.json"
+# Written while Spotify is turned down, deleted the moment it is given back. If it is still
+# there at startup, the last run was killed mid-duck and Spotify is sitting at a level the
+# user never chose - and never would have found, because the slider that moved is a per-app
+# one buried in the Windows mixer.
+HELD = CONF_DIR / "held.json"
 
 # The apps Hush can listen to. Keys are what the panel sends; "exe" is matched case-insensitively.
 APPS = {
@@ -77,6 +82,33 @@ def save(conf):
     tmp = CONF.with_suffix(".tmp")
     tmp.write_text(json.dumps(conf, indent=2), "utf-8")
     tmp.replace(CONF)
+
+
+def hold(base):
+    """Remember, on disk, the level Spotify was at before we turned it down."""
+    try:
+        CONF_DIR.mkdir(parents=True, exist_ok=True)
+        tmp = HELD.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"base": round(float(base), 4)}), "utf-8")
+        tmp.replace(HELD)
+    except Exception:
+        pass
+
+
+def held():
+    """The level a killed run left Spotify away from, or None if the last run ended cleanly."""
+    try:
+        v = float(json.loads(HELD.read_text("utf-8"))["base"])
+        return v if 0.0 <= v <= 1.0 else None
+    except Exception:
+        return None
+
+
+def unhold():
+    try:
+        HELD.unlink()
+    except Exception:
+        pass
 
 
 def apply_patch(conf, patch):

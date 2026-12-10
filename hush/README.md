@@ -77,7 +77,7 @@ to almost every "it does not see my music" on its own.
 | The music jumps between clips | *Timing › Comes back after › 1.5s*. |
 | Scrubbing stops the music | *Timing › Waits › 0.25s*, or use Turn down instead of Pause. |
 | No panel in the Extensions menu | The `PlayerDebugMode` key above, then restart the Adobe app. |
-| Spotify stayed quiet | Hush restores on exit; if it was killed, drag Spotify's slider in the Windows Volume Mixer once. |
+| Spotify stayed quiet | Hush now notes the level it took on disk and gives it back when it next starts, even if it was killed mid-duck. To fix it this second: **Win+R**, `sndvol`, pull Spotify's slider back up. |
 
 ## Threads, if you ever touch the agent
 Every Windows audio call happens on the duck loop's thread, the one that called `CoInitialize`.

@@ -33,6 +33,8 @@ class Ducker:
         self.peak = 0.0
         self.trigger = ""
         self.last = None
+        self.marked = False      # is there a note on disk saying we are holding Spotify down
+        self.rescue = settings.held()   # a level the last run was killed before giving back
 
     # ---------- volume mode ----------
     def _volume(self, target):
@@ -40,21 +42,41 @@ class Ducker:
         if cur is None:                      # Spotify is not in the mixer (closed, or on a speaker)
             self.base = self.applied = None
             return
+        if self.rescue is not None:
+            # The last run was killed while Spotify was turned down, so the level we are
+            # looking at is ours, not the user's. Give theirs back before anything else.
+            self.base = self.rescue
+            self.rescue = None
+            settings.unhold()
+            self.marked = False
+            self.audio.set_volume(self.base)
+            self.applied = self.base
+            cur = self.base
         if self.base is None:
             self.base = cur
         # At rest, Spotify's level is the user's to set: if they moved it, that is the new normal.
         elif self.gain >= 0.999 and self.applied is not None and abs(cur - self.applied) > 0.02:
             self.base = cur
         want = max(0.0, min(1.0, round(self.base * target, 4)))
+        down = target < 0.999
+        if down and not self.marked:         # write the note before the first step down, not after
+            settings.hold(self.base)
+            self.marked = True
         if self.applied is None or abs(want - self.applied) > 0.004:
             self.audio.set_volume(want)
             self.applied = want
+        if not down and self.marked:
+            settings.unhold()
+            self.marked = False
 
     def _restore_volume(self):
         self.gain = 1.0
         if self.base is not None:
             self.audio.set_volume(self.base)
             self.applied = self.base
+        if self.marked:
+            settings.unhold()
+            self.marked = False
 
     # ---------- pause mode ----------
     def _pause(self, want):

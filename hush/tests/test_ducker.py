@@ -154,5 +154,44 @@ run(d, a, 0.2, loud=True)
 d.release()
 check("music resumed", m.is_playing, True)
 
+print("\nkilled while Spotify is turned down")
+# The note lives next to the config, so keep this test out of the real one.
+import json, tempfile  # noqa: E402
+settings.CONF_DIR = Path(tempfile.mkdtemp())
+settings.HELD = settings.CONF_DIR / "held.json"
+
+a, m = Audio(), DemoMedia()
+a.level = 0.80
+d = Ducker(a, m, conf(duck_to=20, fade_down_ms=0, attack_ms=0))
+run(d, a, 0.4, loud=True)
+check("Spotify is down", round(a.level, 2), 0.16)
+check("a note says what it was", settings.held(), 0.8)
+
+# no release(): the process was killed. The level stays where we left it.
+killed = a.level
+a2, m2 = Audio(), DemoMedia()
+a2.level = killed
+d2 = Ducker(a2, m2, conf(duck_to=20, fade_down_ms=0, attack_ms=0))
+run(d2, a2, 0.1, loud=False)
+check("the next run gives it back", round(a2.level, 2), 0.80)
+check("and the note is gone", settings.held(), None)
+check("it does not fight the user afterwards", d2.base, 0.8)
+
+print("\nended cleanly: nothing is left behind")
+a3, m3 = Audio(), DemoMedia()
+d3 = Ducker(a3, m3, conf(duck_to=20, fade_down_ms=0, fade_up_ms=0, attack_ms=0))
+run(d3, a3, 0.4, loud=True)
+check("the note is there while it is down", settings.held() is not None, True)
+run(d3, a3, 2.0, loud=False)
+check("and taken away once it is back up", settings.held(), None)
+d3.release()
+check("release leaves none either", settings.held(), None)
+
+a4, m4 = Audio(), DemoMedia()
+d4 = Ducker(a4, m4, conf(duck_to=20, fade_down_ms=0, attack_ms=0))
+run(d4, a4, 0.3, loud=True)
+d4.release()
+check("a clean shutdown mid-duck restores and clears", (round(a4.level, 2), settings.held()), (0.8, None))
+
 print("\n" + (f"{len(fails)} FAILED: {fails}" if fails else "all checks passed"))
 sys.exit(1 if fails else 0)

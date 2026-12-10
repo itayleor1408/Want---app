@@ -95,7 +95,7 @@ _none_
 
 `_packages`:248, `make_app`:260, `main`:375
 
-## hush/agent/ducker.py (157 lines, 1 symbols)
+## hush/agent/ducker.py (179 lines, 1 symbols)
 
 `approach`:10
 
@@ -111,9 +111,9 @@ _none_
 
 `_post_form`:27
 
-## hush/agent/settings.py (126 lines, 7 symbols)
+## hush/agent/settings.py (158 lines, 10 symbols)
 
-`load`:66, `save`:75, `apply_patch`:82, `music_exes`:101, `threshold`:107, `exes`:111, `app_of`:119
+`load`:71, `save`:80, `hold`:87, `held`:98, `unhold`:107, `apply_patch`:114, `music_exes`:133, `threshold`:139, `exes`:143, `app_of`:151
 
 ## hush/agent/demo.py (81 lines, 0 symbols)
 
