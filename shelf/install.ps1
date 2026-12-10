@@ -36,7 +36,7 @@ try {
 Remove-Item $tmpDir, $tmpZip -Recurse -Force -ErrorAction SilentlyContinue
 
 # Check what landed, rather than trusting the copy.
-foreach ($need in 'index.html', 'host\shelf.jsx', 'host\thumbs.ps1', 'CSXS\manifest.xml') {
+foreach ($need in 'index.html', 'host\shelf.jsx', 'host\thumbs.ps1', 'host\check.ps1', 'CSXS\manifest.xml') {
     if (-not (Test-Path (Join-Path $Ext $need))) { throw "$need is missing from $Ext. Delete that folder and run this again." }
 }
 Ok "Installed in $Ext"

@@ -115,6 +115,17 @@ After Effects accepts no drag out of a CEP panel — Adobe never built that API,
 the store does it either. So Shelf imports on a click and places at the playhead, which lands in
 the same place a drag would have, with one fewer thing to aim at.
 
+## Is it working?
+
+Open the panel. If clips are listed and a bar at the bottom is counting up, it is working — that
+bar is it building previews, and it only has to do that once.
+
+To be sure, or when something looks wrong, download **`Check Shelf.bat`** from this folder and
+double-click it. It says whether the panel is installed, whether it is the build that asks Windows
+for frames, whether the Adobe app is allowed to load it, how many previews are already saved, and
+— drag your b-roll folder onto the window when it asks — whether Windows can produce a frame for
+your own clips. It changes nothing, and it ends with a plain verdict.
+
 ## If something is off
 
 **Not in the Window → Extensions menu.** Restart the Adobe app after installing. If it is still
