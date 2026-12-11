@@ -312,6 +312,7 @@ const WORDS={
   foldersWhy:'מכאן מורכבת הרשימה: תיקיות שלמות, קבצים בודדים, והקבוצות שאתה מסדר בהן את הקליפים. הכול נשמר, גם אחרי שסוגרים את אפטר אפקט.',
   add:'הוספת תיקייה',addFiles:'הוספת סרטונים',close:'סגירה',remove:'הסרה',rename:'שינוי שם',
   shellBad:'ווינדוס לא ענה',shellGone:'PowerShell לא רץ',
+  noFF:'לא נמצא כאן ffmpeg. הוא מגיע עם TakeReview, ואם הוא מותקן אצלך Shelf ימצא אותו לבד — זה נותן תצוגה לכל פורמט בלי שום קודק של ווינדוס.',
   shellCodec:'ווינדוס לא מחזיק תמונה לקליפים האלה. תפתח את התיקייה ב-Explorer: אם גם שם הם נראים כאייקון ריק, תתקין "HEVC Video Extensions" מה-Microsoft Store ותלחץ כאן שוב.',
   prep:'הכן עכשיו את כל התצוגות',prepDone:'כל התצוגות מוכנות',
   prepWhy:(n,all,no)=>all?(n+' מתוך '+all+' מוכנות'+(no?' · '+no+' קליפים שגם ווינדוס לא הצליח להוציא מהם תמונה':'')+
@@ -359,6 +360,7 @@ const WORDS={
   foldersWhy:'What the list is made of: whole folders, single files, and the groups you sort clips into. All of it is remembered, so it is still here next time you open After Effects.',
   add:'Add a folder',addFiles:'Add videos',close:'Close',remove:'Remove',rename:'Rename',
   shellBad:'Windows did not answer',shellGone:'PowerShell did not run',
+  noFF:'No ffmpeg on this machine. TakeReview ships one, and Shelf finds it by itself if that is installed — it makes previews for every format without any Windows codec.',
   shellCodec:'Windows holds no frame for these clips. Open the folder in Explorer: if they are blank icons there too, install "HEVC Video Extensions" from the Microsoft Store and press this again.',
   prep:'Make every preview now',prepDone:'Every preview is ready',
   prepWhy:(n,all,no)=>all?(n+' of '+all+' ready'+(no?' · '+no+' Windows has no frame for either':'')+
@@ -694,10 +696,18 @@ function pump(){
     const job=QUEUE.shift();
     BUSY++;FLIGHT.add(job.c.path);
     draw(job.c).then(r=>{
-      FLIGHT.delete(job.c.path);
       saveThumb(job.c,r.data,r.dur);               // the duration is worth keeping either way
-      if(r.data){paintThumb(job.box,r.data,job.c,r.dur);DONE++}
-      else if(canShell())SHELLQ.push(job);         // Windows gets a turn before we give up
+      if(r.data){paintThumb(job.box,r.data,job.c,r.dur);return true}
+      if(FF)return ffDraw(job.c).then(file=>{      // its own decoders, so no codec to install
+        if(!file)return false;
+        paintThumb(job.box,fileUrl(file),job.c,r.dur);
+        return true;
+      });
+      return false;
+    }).then(won=>{
+      FLIGHT.delete(job.c.path);
+      if(won)DONE++;
+      else if(!FF&&canShell())SHELLQ.push(job);    // no ffmpeg here: Windows gets a turn
       else{giveUp(job.c);paintNone(job.box,job.c);DONE++}
       BUSY--;
       pump();
@@ -715,6 +725,78 @@ function pump(){
  * One PowerShell handles the whole batch: starting it costs about a second, and starting
  * four hundred of them would cost the afternoon.
  */
+/* ---- ffmpeg, when this machine has one -------------------------------------------------
+ * Windows only has a frame for a clip if a codec for it is installed, which for HEVC off an
+ * iPhone usually means it does not. ffmpeg carries its own decoders and needs nothing from
+ * Windows, so when one is on this machine it is the better answer - and TakeReview ships one.
+ */
+let FF=null;                      // path to ffmpeg, '' once we have looked and found none
+function exeIn(dir){
+  try{
+    const f=FS.readdirSync(dir).find(n=>/^ffmpeg[^/\\]*\.exe$/i.test(n));
+    return f?dir+'/'+f:'';
+  }catch(e){return''}
+}
+function ffWhere(){
+  const out=[],saved=localStorage.getItem('shelfFF')||'';
+  if(saved)out.push(saved);
+  const env=(typeof process!=='undefined'&&process.env)||{};
+  const la=String(env.LOCALAPPDATA||'').replace(/\\/g,'/');
+  const pf=String(env.ProgramFiles||'').replace(/\\/g,'/');
+  if(la){
+    const tr=la+'/Programs/TakeReview/resources/engine';
+    out.push(exeIn(tr+'/_internal/imageio_ffmpeg/binaries'),exeIn(tr+'/imageio_ffmpeg/binaries'));
+    out.push(la+'/Microsoft/WinGet/Links/ffmpeg.exe');
+    out.push(exeIn(la+'/imageio_ffmpeg/binaries'));
+  }
+  if(pf)out.push(pf+'/ffmpeg/bin/ffmpeg.exe');
+  out.push('C:/ffmpeg/bin/ffmpeg.exe');
+  return out.filter(Boolean);
+}
+function ffFind(){
+  if(FF!==null)return Promise.resolve(FF);
+  FF='';
+  if(!CP||!FS)return Promise.resolve(FF);
+  for(const p of ffWhere()){
+    try{ if(FS.existsSync(p)){FF=p;localStorage.setItem('shelfFF',p);return Promise.resolve(FF)} }catch(e){}
+  }
+  // Last, the PATH: the only way to ask is to run it.
+  return new Promise(done=>{
+    let p=null;
+    try{p=CP.spawn('ffmpeg',['-version'],{windowsHide:true})}catch(e){return done('')}
+    const give=()=>done(FF);
+    p.on('error',give);
+    p.on('close',c=>{if(c===0){FF='ffmpeg';localStorage.setItem('shelfFF','ffmpeg')}give()});
+    setTimeout(give,4000);
+  });
+}
+function ffDraw(c,again){
+  return new Promise(done=>{
+    const dir=cacheDir();
+    if(!FF||!dir||!CP)return done('');
+    const out=(dir+'/'+keyOf(c)+'.jpg').replace(/\//g,'\\');
+    const at=again?0:Math.min(1,(META[keyOf(c)]||0)*0.25);
+    const args=['-nostdin','-loglevel','error','-y'];
+    if(at>0.05)args.push('-ss',at.toFixed(2));         // before -i, so it seeks instead of decoding
+    args.push('-i',String(c.path).replace(/\//g,'\\'),'-frames:v','1',
+              '-vf',"scale='min("+THUMB+",iw)':-2",'-q:v','4',out);
+    let p=null;
+    try{p=CP.spawn(FF,args,{windowsHide:true})}catch(e){return done('')}
+    let over=false;
+    const end=v=>{if(over)return;over=true;clearTimeout(timer);done(v)};
+    const timer=setTimeout(()=>{try{p.kill()}catch(e){}end('')},25000);
+    p.on('error',()=>end(''));
+    p.on('close',()=>{
+      let got=false;
+      try{got=FS.existsSync(out)&&FS.statSync(out).size>400}catch(e){}
+      if(got)return end(out.replace(/\\/g,'/'));
+      // Seeking past the end of a short clip writes nothing: take the first frame instead.
+      if(!again)return ffDraw(c,true).then(end);
+      end('');
+    });
+  });
+}
+
 function canShell(){
   return !NOSHELL&&!!CP&&!!FS&&!!ROOT&&!!cacheDir()&&/win/i.test(navigator.platform||'win');
 }
@@ -796,22 +878,27 @@ function paintPrep(){
   b.textContent=done?t('prepDone'):t('prep');
   b.classList.toggle('pri',!done);
   // The reason, when there is one, is worth more than the count it would have replaced.
-  const why=SHELLWHY?t('shellBad')+': '+SHELLWHY+' · ':(n.no?t('shellCodec')+' · ':'');
+  const why=SHELLWHY?t('shellBad')+': '+SHELLWHY+' · '
+            :(n.no?(FF?t('shellCodec'):t('noFF'))+' · ':'');
   w.textContent=why+t('prepWhy',n.ready,n.all,n.no);
 }
 /* Build every preview now, and try the ones that failed again - he may have installed the
    codec since, and a button that quietly skips them would never say so. */
 function prepAll(){
   NOPE.clear();NOSHELL=false;SHELLWHY='';
+  FF=null;try{localStorage.removeItem('shelfFF')}catch(e){}   // look again: he may have installed one
   try{localStorage.removeItem('shelfNoThumb2')}catch(e){}
   SWEPT=false;
   sheet(false);                      // out of the way, so the bar at the bottom is visible
-  setTimeout(()=>{for(const c of LIB)if(!c.demo&&!cachedThumb(c))enqueue(c,null,false)},320);
+  ffFind().then(()=>setTimeout(()=>{
+    for(const c of LIB)if(!c.demo&&!cachedThumb(c))enqueue(c,null,false);
+  },320));
 }
 
 /* Fill the rest in the background, so the next time the panel opens there is nothing to wait for. */
 function sweep(){
   if(SWEPT||!cacheDir())return;
+  if(FF===null)return ffFind().then(sweep);
   SWEPT=true;
   for(const c of LIB)if(!c.demo&&!cachedThumb(c))enqueue(c,null,false);
 }

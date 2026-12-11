@@ -143,8 +143,16 @@ percentage in a bar at the bottom that lifts itself above the import bar (`--bar
 guessed) and takes itself away when the queue drains.
 
 What the panel's Chromium cannot decode — HEVC off an iPhone, ProRes, MXF, HEIC — is where that
-would end, because the container still yields a duration and `videoWidth` is 0, so the clip looks
-present and draws as nothing. `draw()` stops the moment it sees that rather than sitting out its
+would end. The duration still comes back, off the AAC track Chromium *can* read, while
+`videoWidth` is 0 — so the clip looks present and draws as nothing, which is exactly how the
+tiles came out.
+
+`ffFind()` looks for an ffmpeg first, because ffmpeg carries its own decoders and needs nothing
+installed in Windows: the PATH, winget's links, `C:\ffmpeg`, and the one TakeReview ships under
+`%LOCALAPPDATA%/Programs/TakeReview/resources/engine/_internal/imageio_ffmpeg/binaries`. Found,
+it is remembered in `shelfFF`, and `ffDraw()` takes one frame a quarter in — `-ss` before `-i`,
+so it seeks rather than decodes up to it — straight into the cache, retrying without the seek
+for a clip shorter than it. Only with no ffmpeg anywhere does the Windows route below run. `draw()` stops the moment it sees that rather than sitting out its
 timeout, and the clip goes to `SHELLQ`. `shellRun()` writes `<key>\t<path>` lines and starts one
 PowerShell on `host/thumbs.ps1`, which asks `IShellItemImageFactory` for the frame Explorer shows
 and saves it into the same cache, printing `ok <key>` / `no <key>` as it goes so the progress bar

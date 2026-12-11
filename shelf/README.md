@@ -104,10 +104,15 @@ It disappears on its own when the queue drains, and the clips you are actually l
 the queue, so the top of the list fills in first.
 
 Some clips the panel cannot decode at all. An iPhone records HEVC, and so do ProRes, MXF and
-HEIC: the panel can read the container — that is why it knows how long the clip runs — but it has
-no picture to draw, and the tile comes out empty. Explorer shows a frame for all of them, so Shelf
-asks Explorer's own thumbnail provider instead, through `host/thumbs.ps1`. One PowerShell handles
-the whole batch; the frames land in the same cache and look no different.
+HEIC. The panel still reads the length off the audio track — which is why those tiles showed a
+duration and nothing above it — but it has no picture to draw.
+
+Two things can draw them instead. **ffmpeg** carries its own decoders and needs nothing from
+Windows, so it is the one Shelf uses when it can find one: on the PATH, installed with winget,
+unpacked at `C:\ffmpeg`, or the one **TakeReview** ships, which Shelf finds by itself. Failing
+that it asks **Explorer's own thumbnail provider** through `host/thumbs.ps1`, which works for
+anything Explorer shows a frame for — mp4 always, HEVC only once the codec is installed. Either
+way the frames land in the same cache and look no different.
 
 If even Windows has no frame for a clip, the tile keeps its icon and says what the file is —
 `MOV`, `MXF` — with its length beside it, and Shelf does not try it again. When that happens to
