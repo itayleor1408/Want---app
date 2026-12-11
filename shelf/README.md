@@ -94,7 +94,11 @@ The first time Shelf sees a clip it decodes one frame about a quarter of the way
 to 320px and writes it to `%APPDATA%\Shelf\thumbs` as a small jpeg. Every time after that it
 reads the jpeg, so a folder of 400 clips is instant on the second open.
 
-Building them happens in the background, two at a time, so the panel stays usable. While it runs
+Building them happens in the background, two at a time, so the panel stays usable, and the
+folder button at the top has **Make every preview now**: it goes through the whole library in
+one pass, so scrolling afterwards never waits. The line under that button is also the answer to
+"is it the panel or is it the clips" — `390 of 412 ready · 12 Windows has no frame for either` —
+and pressing it tries the failed ones again, which is what you want after installing a codec. While it runs
 a bar sits at the bottom with the count and the percentage — `Making previews · 36% · 148/412`.
 It disappears on its own when the queue drains, and the clips you are actually looking at jump
 the queue, so the top of the list fills in first.

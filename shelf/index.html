@@ -80,7 +80,7 @@ h1 b{font-size:13px;font-weight:700;color:var(--s);letter-spacing:0;white-space:
 .frow .fc,.crow .fc{flex:1;min-width:0;display:block}
 .frow .fn,.frow .fp,.crow .fn,.crow .fp{display:block}
 .frow .fn{font-size:14.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext}
-.frow .fp{font-size:11.5px;font-weight:600;color:var(--s);white-space:normal;direction:ltr;text-align:start;margin-top:1px;overflow-wrap:anywhere}
+.frow .fp{font-size:11.5px;font-weight:600;color:var(--s);white-space:normal;direction:ltr;text-align:start;margin-top:1px;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 :root[dir=rtl] .frow .fp{text-align:end}
 .ftech{display:block;direction:ltr;text-align:left;font-size:11px;font-weight:600;color:var(--s);
  opacity:.85;margin-top:3px;overflow-wrap:anywhere;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
@@ -208,10 +208,13 @@ h1 b.hot{color:var(--a)}
 #toast.tap span{pointer-events:auto;cursor:pointer}
 /* A docked panel can be 260px wide. Nothing in the header may run under the round
    buttons, and the mode labels must stay whole words - so the count steps aside
-   (the import button already says how many) and the switch takes a line of its own. */
+   (the import button already says how many) and the switch takes a line of its own.
+   The sheet scrolls, but on a 420px-tall panel the two standing explanations push every
+   button below the fold, so they go. The line carrying the counts stays: it is the answer
+   to "is it the panel or is it the clips", and it is never the same twice. */
 @media (max-width:359px){
  h1 b{display:none}
- #barn{display:none}
+ #barn,#shp,#impw{display:none}
  #bar .row{flex-wrap:wrap}
  #bar .seg{order:-1;flex:none;width:100%}
 }
@@ -258,6 +261,8 @@ h1 b.hot{color:var(--a)}
   <h2 id="sh2"></h2><p class="why" id="shp"></p>
   <div id="flist"></div>
   <div class="two"><button class="wide pri" id="addf"></button><button class="wide" id="addfl"></button></div>
+  <button class="wide" id="pre"></button>
+  <p class="why2" id="prew"></p>
   <button class="wide" id="impg"></button>
   <p class="why2" id="impw"></p>
   <button class="wide" id="shut"></button>
@@ -306,6 +311,9 @@ const WORDS={
   of:(n,m)=>n+' מתוך '+m, boxTitle:'תיקיות הבירולים',
   foldersWhy:'מכאן מורכבת הרשימה: תיקיות שלמות, קבצים בודדים, והקבוצות שאתה מסדר בהן את הקליפים. הכול נשמר, גם אחרי שסוגרים את אפטר אפקט.',
   add:'הוספת תיקייה',addFiles:'הוספת סרטונים',close:'סגירה',remove:'הסרה',rename:'שינוי שם',
+  prep:'הכן עכשיו את כל התצוגות',prepDone:'כל התצוגות מוכנות',
+  prepWhy:(n,all,no)=>all?(n+' מתוך '+all+' מוכנות'+(no?' · '+no+' קליפים שגם ווינדוס לא הצליח להוציא מהם תמונה':'')+
+    '. כל תצוגה נבנית פעם אחת ונשמרת, אז גלילה אחר כך היא מיידית. לחיצה כאן מנסה מחדש גם את אלה שנכשלו.'):'',
   impGroups:'יבוא סידור מתוסף אחר',
   impWhy:'אם כבר סידרת את הבירולים בתוסף אחר, תלחץ כאן. Shelf יחפש לבד בתוספים שמותקנים אצלך, יראה לך מה מצא, ויוסיף את הקבוצות ואת הקליפים. אם לא ימצא, יבקש ממך לבחור את קובץ הנתונים. הקבצים עצמם לא זזים.',
   impPick:'קובץ הנתונים של התוסף האחר',
@@ -348,6 +356,9 @@ const WORDS={
   of:(n,m)=>n+' of '+m, boxTitle:'B-roll folders',
   foldersWhy:'What the list is made of: whole folders, single files, and the groups you sort clips into. All of it is remembered, so it is still here next time you open After Effects.',
   add:'Add a folder',addFiles:'Add videos',close:'Close',remove:'Remove',rename:'Rename',
+  prep:'Make every preview now',prepDone:'Every preview is ready',
+  prepWhy:(n,all,no)=>all?(n+' of '+all+' ready'+(no?' · '+no+' Windows has no frame for either':'')+
+    '. Each one is built once and kept, so scrolling afterwards is instant. Pressing this tries the failed ones again.'):'',
   impGroups:'Import organisation from another panel',
   impWhy:'Already sorted your b-roll in another panel? Press this. Shelf searches the panels you have installed, shows you what it found, and adds the groups and the clips. If it finds nothing it asks you for the data file. No file moves.',
   impPick:"The other panel's data file",
@@ -566,6 +577,7 @@ function shown(){
 const THUMB=320;
 let CDIR=null,QUEUE=[],BUSY=0,DONE=0,TOTAL=0,SWEPT=false;
 let SHELLQ=[],SHELLBUSY=false,NOSHELL=false;
+const FLIGHT=new Set();      // paths being drawn right now, so nothing is drawn twice
 let CP=null;try{CP=require('child_process')}catch(e){}
 /* what neither Chromium nor Windows itself could draw. The name carries a 2 because the
    first list was written before Windows was ever asked, so it holds clips that do work. */
@@ -602,6 +614,7 @@ function saveThumb(c,dataUrl,dur){
 /* Nothing could draw it. Say what it is and how long it runs, which is most of what a
    thumbnail was for, rather than leave a bare icon sitting there. */
 function paintNone(box,c){
+  box=box&&box.isConnected?box:BOXES.get(c.path);
   if(!box||!box.isConnected)return;
   if(!box.querySelector('.tag'))box.appendChild(el('<span class="tag">'+c.ext+'</span>'));
   const d=META[keyOf(c)];
@@ -622,6 +635,7 @@ function shrink(el,w,h){
   }catch(e){return''}            // a tainted canvas: fall back to showing the file itself
 }
 function paintThumb(box,src,c,dur){
+  box=box&&box.isConnected?box:BOXES.get(c.path);
   if(!box||!box.isConnected)return;
   const img=new Image();
   img.onload=()=>{
@@ -674,8 +688,9 @@ function pump(){
   paintProgress();
   while(BUSY<2&&QUEUE.length){
     const job=QUEUE.shift();
-    BUSY++;
+    BUSY++;FLIGHT.add(job.c.path);
     draw(job.c).then(r=>{
+      FLIGHT.delete(job.c.path);
       saveThumb(job.c,r.data,r.dur);               // the duration is worth keeping either way
       if(r.data){paintThumb(job.box,r.data,job.c,r.dur);DONE++}
       else if(canShell())SHELLQ.push(job);         // Windows gets a turn before we give up
@@ -703,17 +718,19 @@ function shellRun(){
   const dir=cacheDir(),jobs=SHELLQ;
   SHELLQ=[];SHELLBUSY=true;
   const left={},lines=[];
-  for(const j of jobs){const k=keyOf(j.c);left[k]=j;lines.push(k+'\t'+j.c.path.replace(/\//g,'\\'))}
+  for(const j of jobs){const k=keyOf(j.c);left[k]=j;FLIGHT.add(j.c.path);
+    lines.push(k+'\t'+j.c.path.replace(/\//g,'\\'))}
   const list=dir+'/queue.txt';
   const over=()=>{
-    for(const k in left){giveUp(left[k].c);paintNone(left[k].box,left[k].c);DONE++}
+    for(const k in left){giveUp(left[k].c);paintNone(left[k].box,left[k].c);
+      FLIGHT.delete(left[k].c.path);DONE++}
     SHELLBUSY=false;pump();
   };
   const ran=(line)=>{
     const sp=line.indexOf(' ');if(sp<0)return;
     const ok=line.slice(0,sp)==='ok',k=line.slice(sp+1).trim(),j=left[k];
     if(!j)return;
-    delete left[k];DONE++;
+    delete left[k];DONE++;FLIGHT.delete(j.c.path);
     if(ok)paintThumb(j.box,fileUrl(dir+'/'+k+'.jpg'),j.c);else{giveUp(j.c);paintNone(j.box,j.c)}
     paintProgress();
   };
@@ -736,6 +753,7 @@ function shellRun(){
 }
 function enqueue(c,box,first){
   if(c.demo||NOPE.has(keyOf(c)))return false;
+  if(FLIGHT.has(c.path))return true;        // already being drawn; BOXES will catch the frame
   const at=QUEUE.findIndex(j=>j.c.path===c.path);
   if(at>=0){ if(box)QUEUE[at].box=box; return true }
   TOTAL++;
@@ -743,6 +761,34 @@ function enqueue(c,box,first){
   pump();
   return true;
 }
+/* How far along the library is. The three numbers are also the answer to "is it the panel or
+   is it the clips": ready, waiting, and the ones nothing on this machine can draw. */
+function tally(){
+  const all=LIB.filter(c=>!c.demo);
+  let ready=0,no=0;
+  for(const c of all){ if(cachedThumb(c))ready++; else if(NOPE.has(keyOf(c)))no++ }
+  return {all:all.length,ready:ready,no:no};
+}
+function paintPrep(){
+  const b=$('#pre'),w=$('#prew');
+  if(!LIB.length||!cacheDir()){b.hidden=true;w.hidden=true;return}
+  const n=tally();
+  b.hidden=w.hidden=false;
+  const done=n.ready>=n.all;
+  b.textContent=done?t('prepDone'):t('prep');
+  b.classList.toggle('pri',!done);
+  w.textContent=t('prepWhy',n.ready,n.all,n.no);
+}
+/* Build every preview now, and try the ones that failed again - he may have installed the
+   codec since, and a button that quietly skips them would never say so. */
+function prepAll(){
+  NOPE.clear();
+  try{localStorage.removeItem('shelfNoThumb2')}catch(e){}
+  SWEPT=false;
+  sheet(false);                      // out of the way, so the bar at the bottom is visible
+  setTimeout(()=>{for(const c of LIB)if(!c.demo&&!cachedThumb(c))enqueue(c,null,false)},320);
+}
+
 /* Fill the rest in the background, so the next time the panel opens there is nothing to wait for. */
 function sweep(){
   if(SWEPT||!cacheDir())return;
@@ -756,10 +802,15 @@ function paintProgress(){
   bar.classList.add('o');
   bar.querySelector('i').style.width=pct+'%';
   bar.querySelector('span').textContent=t('making')+' · '+pct+'% · '+DONE+'/'+TOTAL;
+  if(!$('#sheet').hidden)paintPrep();
   // the last row of clips has to clear both bars, whatever height they came out
   requestAnimationFrame(()=>R.style.setProperty('--progh',bar.offsetHeight+'px'));
 }
 
+/* Which tile is showing which clip right now. A thumbnail started before the tile existed -
+   by the background sweep, or by a tile scrolled past while it was drawing - has nowhere to go
+   without this, and the clip stays blank until the grid is built again. */
+const BOXES=new Map();
 const seen=new WeakMap();
 const watch=new IntersectionObserver(es=>{
   for(const e of es){
@@ -818,6 +869,7 @@ function paint(){
   $('#sh2').textContent=t('sources');$('#shp').textContent=t('foldersWhy');
   $('#addfl').textContent=t('addFiles');
   $('#impg').textContent=t('impGroups');$('#impw').textContent=t('impWhy');
+  if(!$('#sheet').hidden)paintPrep();
   $('#badd').title=t('addTo');$('#badd').innerHTML=icon.plus;
   paintMute();
   $('#pvp').querySelector('.pvpi').innerHTML=icon.folderOut;
@@ -837,7 +889,7 @@ function paint(){
   paintFolders();
 
   const grid=$('#grid'),state=$('#state');
-  grid.innerHTML='';state.innerHTML='';
+  grid.innerHTML='';state.innerHTML='';BOXES.clear();
   [...document.querySelectorAll('.note')].forEach(n=>n.remove());
 
   if(LOADING){
@@ -877,6 +929,7 @@ function paint(){
     b.querySelector('.pb').onclick=e=>{e.stopPropagation();preview(list.indexOf(c))};
     b.oncontextmenu=e=>{e.preventDefault();reveal(c.path)};
     const box=b.querySelector('.th');
+    BOXES.set(c.path,box);
     seen.set(box,c);watch.observe(box);
     frag.appendChild(b);
   }
@@ -966,6 +1019,7 @@ function frow(ico,name,sub,onX,onName){
     (onX?'<button class="fx" title="'+t('remove')+'"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>':'')+'</div>');
   r.querySelector('.fn').textContent=name;
   r.querySelector('.fp').textContent=sub;
+  r.title=name+(sub?'\n'+sub:'');
   if(onX)r.querySelectorAll('.fx')[onName?1:0].onclick=onX;
   if(onName)r.querySelector('.fe').onclick=()=>{
     const n=prompt(t('rename'),name);
@@ -1016,7 +1070,7 @@ function paintSheet(){
 }
 function sheet(open){
   const s=$('#sheet');
-  if(open){paintSheet();s.hidden=false;requestAnimationFrame(()=>s.classList.add('o'))}
+  if(open){paintSheet();paintPrep();s.hidden=false;requestAnimationFrame(()=>s.classList.add('o'))}
   else{s.classList.remove('o');setTimeout(()=>s.hidden=true,320)}
 }
 
@@ -1409,6 +1463,7 @@ $('#shut').onclick=()=>sheet(false);
 $('#addf').onclick=addFolder;
 $('#addfl').onclick=addFiles;
 $('#impg').onclick=importGroups;
+$('#pre').onclick=prepAll;
 $('#sheet').onclick=e=>{if(e.target.id==='sheet')sheet(false)};
 $('#brf').onclick=e=>{const b=e.currentTarget;b.classList.add('on');setTimeout(()=>b.classList.remove('on'),420);load()};
 $('#bl').onclick=()=>{LANG=LANG==='he'?'en':'he';localStorage.setItem('shelfLang',LANG);paint()};
