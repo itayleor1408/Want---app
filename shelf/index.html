@@ -459,10 +459,23 @@ async function ensureHost(){
   }
   return false;
 }
+/* The raw CEP call hands back a URI - "file:///C:/Users/.../com.itayleor.shelf", percent
+   encoded - not a path. CSInterface.js strips that before anyone sees it; this panel does not
+   carry CSInterface.js, so it has to do the same. Handed to Node or to PowerShell as it comes,
+   it is a path to nowhere, and the only symptom is that a file plainly on disk is not found. */
+function sysPath(kind){
+  let p='';
+  try{p=(window.__adobe_cep__.getSystemPath?window.__adobe_cep__.getSystemPath(kind):'')||''}
+  catch(e){return''}
+  try{p=decodeURI(p)}catch(e){}
+  p=p.replace(/^file:\/\//,'');
+  if(/^\/[A-Za-z]:/.test(p))p=p.slice(1);     // Windows: /C:/... -> C:/...  Mac keeps its slash
+  return p.replace(/\\/g,'/').replace(/\/+$/,'');
+}
 async function host(){
   if(!CEP)return'';
   try{HOST=JSON.parse(window.__adobe_cep__.getHostEnvironment()).appName||''}catch(e){}
-  ROOT=(window.__adobe_cep__.getSystemPath?window.__adobe_cep__.getSystemPath('extension'):'')||'';
+  ROOT=sysPath('extension');
   await ensureHost();
   return HOST;
 }

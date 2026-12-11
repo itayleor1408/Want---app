@@ -187,6 +187,14 @@ trip. What it could not open is reported with the `fsName` it tried and whether 
 there, because "not on disk" is a guess, and a wrong one when the panel listed the file a
 second ago.
 
+CEP's `getSystemPath` answers with a percent-encoded `file://` URI, not a path. CSInterface.js
+strips that before anyone sees it, and this panel does not carry CSInterface.js, so `sysPath()`
+does the same: decode, drop the scheme, and drop the slash in front of a Windows drive letter
+while leaving a Mac path its own. Everything the panel owns hangs off that one value — the host
+script, thumbs.ps1, cats.json, sort.py — and handed on as a URI each is a file that plainly
+exists and cannot be found. The symptom is never "bad path"; it is the panel saying the sorter
+is not installed.
+
 `sorter/sort.py` is the only part of Shelf that is not the panel, and the only part that needs
 Python. It answers one question — what is in this clip — and it answers it here: ffmpeg takes
 three frames, a quantized CLIP vision model (ONNX, ~90 MB, fetched once into
