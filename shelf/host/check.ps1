@@ -73,6 +73,41 @@ if(Test-Path -LiteralPath $cache){
   Say '--' 'nothing saved yet - open the panel once and let the bar at the bottom finish'
 }
 
+# 4a - ffmpeg: what actually draws the frames, and what the sorter decodes with
+Write-Host ''
+Write-Host 'ffmpeg'
+$ff = ''
+$cmd = Get-Command ffmpeg -ErrorAction SilentlyContinue
+if($cmd){ $ff = $cmd.Source }
+if(-not $ff){
+  $look = @(
+    (Join-Path $env:LOCALAPPDATA 'Programs\TakeReview\resources\engine\_internal\imageio_ffmpeg\binaries'),
+    (Join-Path $env:LOCALAPPDATA 'Programs\TakeReview\resources\engine\imageio_ffmpeg\binaries'),
+    (Join-Path $env:LOCALAPPDATA 'imageio_ffmpeg\binaries')
+  )
+  foreach($d in $look){
+    if(Test-Path -LiteralPath $d){
+      $hit = @(Get-ChildItem -LiteralPath $d -Filter 'ffmpeg*.exe' -ErrorAction SilentlyContinue)
+      if($hit.Count){ $ff = $hit[0].FullName; break }
+    }
+  }
+}
+if(-not $ff){
+  foreach($p in @((Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Links\ffmpeg.exe'),
+                  'C:\ffmpeg\bin\ffmpeg.exe',
+                  (Join-Path $env:ProgramFiles 'ffmpeg\bin\ffmpeg.exe'))){
+    if($p -and (Test-Path -LiteralPath $p)){ $ff = $p; break }
+  }
+}
+if($ff){
+  $v = (& $ff -version 2>$null | Select-Object -First 1)
+  Say 'ok' "found at $ff"
+  if($v){ Say 'ok' $v }
+} else {
+  Say '--' 'not found'
+  $bad += 'No ffmpeg. It is what draws a preview for HEVC, ProRes and MXF, and what the sorter decodes with. TakeReview ships one - installing TakeReview is enough, and Shelf finds it by itself.'
+}
+
 # 4b - the sorter: Python, its two packages, and the model
 Write-Host ''
 Write-Host 'The sorter (grouping by what is in the clips)'

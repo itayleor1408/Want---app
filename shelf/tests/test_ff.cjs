@@ -8,6 +8,7 @@ const cp=require('child_process'),fs=require('fs'),path=require('path');
 const DIR='/tmp/claude-0/s/878815541351/scratchpad/media/B-roll 2026';
 const OUT='/tmp/claude-0/s/878815541351/scratchpad/media/ffout';
 const URL='file://'+path.resolve(__dirname,'../index.html');
+const ROOT_CHK=path.resolve(__dirname,'../host/check.ps1');
 let pass=0,fail=0;
 const ok=(c,m)=>{c?pass++:(fail++,console.log('  FAIL '+m))};
 
@@ -106,6 +107,12 @@ const first=cp.spawnSync('ffmpeg',['-nostdin','-loglevel','error','-y','-i',
   {encoding:'utf8'});
 let t2=0;try{t2=fs.statSync(OUT+'/tiny2.jpg').size}catch(e){}
 ok(first.status===0&&t2>500,'and the retry without -ss does get one ('+t2+' bytes)');
+
+// --- the checker looks in the same places the panel does
+const chk=fs.readFileSync(ROOT_CHK,'utf8');
+for(const where of ['TakeReview','WinGet','C:\\\\ffmpeg','imageio_ffmpeg'])
+  ok(chk.includes(where),'Check Shelf.bat looks where the panel looks: '+where);
+ok(/No ffmpeg\./.test(chk),'and says plainly when there is none');
 
 await b.close();
 console.log(fail?fail+' of '+(pass+fail)+' checks FAILED':'all '+pass+' checks passed');
