@@ -123,13 +123,17 @@ _none_
 
 `head`:16
 
-## shelf/index.html (1615 lines, 86 symbols)
+## shelf/index.html (1723 lines, 90 symbols)
 
-`t`:408, `es`:413, `esc`:414, `uriPath`:417, `loadHost`:421, `ensureHost`:429, `host`:440, `canRead`:451, `readDir`:453, `stat`:459, `fileUrl`:464, `ext`:470, `read`:475, `saveF`:478, `saveL`:479, `saveC`:480, `coll`:481, `collsOf`:482, `scan`:484, `loose`:501, `load`:512, `demo`:535, `demoLib`:541, `$`:553, `el`:554, `sec`:555, `shown`:569, `cacheDir`:593, `keyOf`:602, `cachedThumb`:608, `saveThumb`:614, `paintNone`:622, `giveUp`:629, `shrink`:633, `paintThumb`:643, `draw`:657, `pump`:693, `exeIn`:734, `ffWhere`:740, `ffFind`:756, `ffDraw`:773, `canShell`:800, `shellRun`:803, `enqueue`:854, `tally`:866, `paintPrep`:872, `prepAll`:887, `sweep`:899, `paintProgress`:905, `keep`:934, `thumb`:936, `paint`:970, `paintFolders`:1047, `clearSel`:1066, `paintHead`:1070, `paintBar`:1077, `toast`:1100, `addFolder`:1110, `frow`:1122, `addFiles`:1138, `paintSheet`:1153, `sheet`:1178, `reveal`:1186, `isPath`:1215, `pathsIn`:1217, `nameOf`:1227, `harvest`:1232, `fragments`:1253, `parseGroups`:1276, `candidates`:1297, `sniff`:1328, `take`:1343, `tryStore`:1356, `pickStore`:1369, `importGroups`:1377, `paintPick`:1399, `pick`:1411, `preview`:1418, `paintMute`:1464, `shut`:1471, `report`:1481, `paintDetail`:1497, `listSheet`:1518, `detail`:1522, `troubleSheet`:1528, `doImport`:1541
+`t`:420, `es`:425, `esc`:426, `uriPath`:429, `loadHost`:433, `ensureHost`:441, `host`:452, `canRead`:463, `readDir`:465, `stat`:471, `fileUrl`:476, `ext`:482, `read`:487, `saveF`:490, `saveL`:491, `saveC`:492, `coll`:493, `collsOf`:494, `scan`:496, `loose`:513, `load`:524, `demo`:547, `demoLib`:553, `$`:565, `el`:566, `sec`:567, `shown`:581, `cacheDir`:605, `keyOf`:614, `cachedThumb`:620, `saveThumb`:626, `paintNone`:634, `giveUp`:641, `shrink`:645, `paintThumb`:655, `draw`:669, `pump`:705, `exeIn`:746, `ffWhere`:752, `ffFind`:768, `ffDraw`:785, `canShell`:812, `shellRun`:815, `enqueue`:866, `tally`:878, `paintPrep`:884, `prepAll`:899, `catNames`:919, `pyTries`:928, `sortRun`:936, `sortSave`:983, `sweep`:1005, `paintProgress`:1011, `keep`:1040, `thumb`:1042, `paint`:1076, `paintFolders`:1154, `clearSel`:1173, `paintHead`:1177, `paintBar`:1184, `toast`:1207, `addFolder`:1217, `frow`:1229, `addFiles`:1245, `paintSheet`:1260, `sheet`:1285, `reveal`:1293, `isPath`:1322, `pathsIn`:1324, `nameOf`:1334, `harvest`:1339, `fragments`:1360, `parseGroups`:1383, `candidates`:1404, `sniff`:1435, `take`:1450, `tryStore`:1463, `pickStore`:1476, `importGroups`:1484, `paintPick`:1506, `pick`:1518, `preview`:1525, `paintMute`:1571, `shut`:1578, `report`:1588, `paintDetail`:1604, `listSheet`:1625, `detail`:1629, `troubleSheet`:1635, `doImport`:1648
 
 ## shelf/host/shelf.jsx (259 lines, 0 symbols)
 
 _none_
+
+## shelf/sorter/sort.py (198 lines, 8 symbols)
+
+`home`:24, `model_path`:31, `say`:35, `fetch`:40, `ffmpeg`:69, `frames`:85, `decide`:128, `main`:147
 
 ## sync_api.js (241 lines, 19 symbols)
 

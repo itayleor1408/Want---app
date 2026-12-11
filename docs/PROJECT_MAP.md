@@ -187,6 +187,25 @@ trip. What it could not open is reported with the `fsName` it tried and whether 
 there, because "not on disk" is a guess, and a wrong one when the panel listed the file a
 second ago.
 
+`sorter/sort.py` is the only part of Shelf that is not the panel, and the only part that needs
+Python. It answers one question — what is in this clip — and it answers it here: ffmpeg takes
+three frames, a quantized CLIP vision model (ONNX, ~90 MB, fetched once into
+`%APPDATA%/Shelf/model`) turns each into 512 numbers, the frames are averaged, and the result is
+compared against the vectors in `sorter/cats.json`. Those were baked from English prompts by
+`gen_cats.py`, five or so per category and their mean, so the text half of CLIP is never needed
+on his machine. No frame leaves the computer, and there is no account or key anywhere in it.
+
+CLIP's similarities only mean something next to each other, so `decide()` never thresholds one:
+it softmaxes every category together with a set of deliberately plain distractors — "a photo",
+"a blurry photo", "a dark frame". A clip that is only a pan across a wall loses to those and
+comes back with no category at all, which is the honest answer and the thing a bare threshold
+gets wrong. Above the floor, the top category and anything else over 14% are all kept, so food
+that also reads as rendered lands in both.
+
+The panel talks to it over one pipe: a job file in, a line of JSON per clip out, which drives the
+same progress bar the thumbnails use. Groups it writes carry `auto:true` and the category id, so
+a second run updates them in place and leaves anything the user made alone.
+
 `host/shelf.jsx` is one script for both hosts. After Effects imports, reuses a clip already in the
 project instead of importing it twice, and adds the layer at `comp.time` inside one undo group;
 Premiere imports into a bin and overwrites onto the top video track at the playhead. After Effects

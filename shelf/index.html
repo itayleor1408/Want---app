@@ -263,6 +263,8 @@ h1 b.hot{color:var(--a)}
   <div class="two"><button class="wide pri" id="addf"></button><button class="wide" id="addfl"></button></div>
   <button class="wide" id="pre"></button>
   <p class="why2" id="prew"></p>
+  <button class="wide" id="srt"></button>
+  <p class="why2" id="srtw"></p>
   <button class="wide" id="impg"></button>
   <p class="why2" id="impw"></p>
   <button class="wide" id="shut"></button>
@@ -314,6 +316,11 @@ const WORDS={
   shellBad:'ווינדוס לא ענה',shellGone:'PowerShell לא רץ',
   noFF:'לא נמצא כאן ffmpeg. הוא מגיע עם TakeReview, ואם הוא מותקן אצלך Shelf ימצא אותו לבד — זה נותן תצוגה לכל פורמט בלי שום קודק של ווינדוס.',
   shellCodec:'ווינדוס לא מחזיק תמונה לקליפים האלה. תפתח את התיקייה ב-Explorer: אם גם שם הם נראים כאייקון ריק, תתקין "HEVC Video Extensions" מה-Microsoft Store ותלחץ כאן שוב.',
+  sort:'סדר לקבוצות לפי מה שרואים',sortGo:'מסדר',
+  sortWhy:'מסתכל על כמה פריימים מכל קליפ ומכניס אותו לקבוצות — גוף, אימון, ים, אוכל, טיסה, עיר, טבע ועוד. הכל רץ על המחשב שלך, שום פריים לא יוצא החוצה. קבוצות שיצרת בעצמך לא נוגעים בהן.',
+  sortNo:'צריך להתקין פעם אחת את המסדר: תריץ את Install sorter.bat מתיקיית shelf.',
+  sortDone:(g,c)=>c+' קליפים סודרו ל-'+g+' קבוצות',
+  sortNone:'אף קליפ לא התאים לקטגוריה. אם כל התצוגות ריקות, תכין אותן קודם.',
   prep:'הכן עכשיו את כל התצוגות',prepDone:'כל התצוגות מוכנות',
   prepWhy:(n,all,no)=>all?(n+' מתוך '+all+' מוכנות'+(no?' · '+no+' קליפים שגם ווינדוס לא הצליח להוציא מהם תמונה':'')+
     '. כל תצוגה נבנית פעם אחת ונשמרת, אז גלילה אחר כך היא מיידית. לחיצה כאן מנסה מחדש גם את אלה שנכשלו.'):'',
@@ -362,6 +369,11 @@ const WORDS={
   shellBad:'Windows did not answer',shellGone:'PowerShell did not run',
   noFF:'No ffmpeg on this machine. TakeReview ships one, and Shelf finds it by itself if that is installed — it makes previews for every format without any Windows codec.',
   shellCodec:'Windows holds no frame for these clips. Open the folder in Explorer: if they are blank icons there too, install "HEVC Video Extensions" from the Microsoft Store and press this again.',
+  sort:'Sort into groups by what is in them',sortGo:'Sorting',
+  sortWhy:'Looks at a few frames of each clip and files it under Body, Workout, Sea, Food, Flight, City, Nature and more. All on this machine, no frame leaves it. Groups you made yourself are left alone.',
+  sortNo:'The sorter has to be installed once: run Install sorter.bat from the shelf folder.',
+  sortDone:(g,c)=>c+' clips sorted into '+g+' groups',
+  sortNone:'No clip matched a category. If every preview is blank, make those first.',
   prep:'Make every preview now',prepDone:'Every preview is ready',
   prepWhy:(n,all,no)=>all?(n+' of '+all+' ready'+(no?' · '+no+' Windows has no frame for either':'')+
     '. Each one is built once and kept, so scrolling afterwards is instant. Pressing this tries the failed ones again.'):'',
@@ -895,6 +907,100 @@ function prepAll(){
   },320));
 }
 
+/* ---- sorting by what is in the clip ----------------------------------------------------
+ * A small Python next to the panel does the looking: ffmpeg takes a few frames, CLIP turns
+ * each into 512 numbers, and those are compared against vectors baked from English prompts.
+ * It runs here and only here - no frame leaves the machine - and it is optional: Shelf works
+ * exactly as before without it.
+ */
+let SORTING=false,CATNAME=null;
+/* The category names live with the vectors the sorter compares against, so there is one
+   list to keep in step rather than two. Only the names are kept here. */
+function catNames(){
+  if(CATNAME)return CATNAME;
+  CATNAME={};
+  try{
+    const j=JSON.parse(FS.readFileSync(ROOT+'/sorter/cats.json','utf8'));
+    for(const c of j.cats)CATNAME[c.id]={he:c.he,en:c.en};
+  }catch(e){}
+  return CATNAME;
+}
+function pyTries(){
+  const env=(typeof process!=='undefined'&&process.env)||{};
+  const la=String(env.LOCALAPPDATA||'').replace(/\\/g,'/');
+  const out=[['py',['-3']],['python',[]],['python3',[]]];
+  if(la)out.push([la+'/Programs/Python/Python312/python.exe',[]],
+                 [la+'/Programs/Python/Python311/python.exe',[]]);
+  return out;
+}
+function sortRun(){
+  if(SORTING)return;
+  const dir=cacheDir();
+  if(!CP||!FS||!ROOT||!dir){toast(t('sortNo'),true);return}
+  const clips=LIB.filter(c=>!c.demo);
+  if(!clips.length)return;
+  SORTING=true;
+  sheet(false);
+  const job=dir+'/../sort-job.json';
+  try{
+    FS.writeFileSync(job,JSON.stringify({frames:3,clips:clips.map(c=>({
+      key:keyOf(c),path:String(c.path).replace(/\//g,'\\'),dur:META[keyOf(c)]||0}))}),'utf8');
+  }catch(e){SORTING=false;toast(t('sortNo'),true);return}
+
+  const tries=pyTries();
+  const found={};                       // key -> tags, filled as the lines come back
+  let at=0;
+  const go=()=>{
+    if(at>=tries.length){SORTING=false;paintProgress();toast(t('sortNo'),true);return}
+    const [cmd,pre]=tries[at++];
+    let started=false,buf='',n=0,all=clips.length;
+    let p=null;
+    try{p=CP.spawn(cmd,pre.concat([(ROOT+'/sorter/sort.py').replace(/\//g,'\\'),
+        '--job',job.replace(/\//g,'\\')]),
+        {windowsHide:true,env:Object.assign({},(typeof process!=='undefined'&&process.env)||{},
+          FF&&FF!=='ffmpeg'?{SHELF_FFMPEG:FF.replace(/\//g,'\\')}:{})})}catch(e){return go()}
+    const line=txt=>{
+      let r=null;try{r=JSON.parse(txt)}catch(e){return}
+      started=true;
+      if(r.step==='model'&&r.pct!=null){DONE=r.pct;TOTAL=100;paintProgress();return}
+      if(r.step==='start'){all=r.total||all;DONE=0;TOTAL=all;paintProgress();return}
+      if(r.key){n++;DONE=n;TOTAL=all;paintProgress();
+        if(r.ok&&r.tags&&r.tags.length)found[r.key]=r.tags}
+    };
+    p.stdout.on('data',d=>{buf+=d;let i;
+      while((i=buf.indexOf('\n'))>=0){line(buf.slice(0,i).trim());buf=buf.slice(i+1)}});
+    p.on('error',()=>{if(!started)go()});           // this python is not here: try the next
+    p.on('close',()=>{
+      if(!started)return go();
+      SORTING=false;DONE=0;TOTAL=0;paintProgress();
+      sortSave(clips,found);
+    });
+  };
+  go();
+}
+/* Write the answers in as groups. A group Shelf made before is replaced, so running it again
+   is an update rather than a second copy; anything he made himself is not touched. */
+function sortSave(clips,found){
+  const byKey={};for(const c of clips)byKey[keyOf(c)]=c;
+  const buckets={};
+  for(const k in found)for(const tag of found[k]){
+    const c=byKey[k];if(!c)continue;
+    (buckets[tag]=buckets[tag]||[]).push(c.path);
+  }
+  const ids=Object.keys(buckets);
+  if(!ids.length){toast(t('sortNone'),true);return}
+  const names=catNames();
+  COLLS=COLLS.filter(c=>!(c.auto&&!buckets[c.cat]));
+  for(const id of ids){
+    const nm=(names[id]&&names[id][LANG])||id;
+    const was=COLLS.find(c=>c.auto&&c.cat===id);
+    if(was){was.name=nm;was.paths=buckets[id]}
+    else COLLS.push({id:'a'+id,cat:id,auto:true,name:nm,paths:buckets[id]});
+  }
+  saveC();paint();paintSheet();
+  toast(t('sortDone',ids.length,Object.keys(found).length));
+}
+
 /* Fill the rest in the background, so the next time the panel opens there is nothing to wait for. */
 function sweep(){
   if(SWEPT||!cacheDir())return;
@@ -975,6 +1081,7 @@ function paint(){
   $('#bl').textContent=LANG==='he'?'EN':'עב';
   $('#sh2').textContent=t('sources');$('#shp').textContent=t('foldersWhy');
   $('#addfl').textContent=t('addFiles');
+  $('#srt').textContent=SORTING?t('sortGo'):t('sort');$('#srtw').textContent=t('sortWhy');
   $('#impg').textContent=t('impGroups');$('#impw').textContent=t('impWhy');
   if(!$('#sheet').hidden)paintPrep();
   $('#badd').title=t('addTo');$('#badd').innerHTML=icon.plus;
@@ -1571,6 +1678,7 @@ $('#addf').onclick=addFolder;
 $('#addfl').onclick=addFiles;
 $('#impg').onclick=importGroups;
 $('#pre').onclick=prepAll;
+$('#srt').onclick=sortRun;
 $('#sheet').onclick=e=>{if(e.target.id==='sheet')sheet(false)};
 $('#brf').onclick=e=>{const b=e.currentTarget;b.classList.add('on');setTimeout(()=>b.classList.remove('on'),420);load()};
 $('#bl').onclick=()=>{LANG=LANG==='he'?'en':'he';localStorage.setItem('shelfLang',LANG);paint()};
