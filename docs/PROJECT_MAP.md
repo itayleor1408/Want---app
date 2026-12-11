@@ -152,6 +152,15 @@ keeps moving. One process for the whole batch: starting it costs about a second.
 could not draw either goes into `shelfNoThumb2` — a 2, because the first list was written before
 Windows was ever asked and holds clips that do work.
 
+`prepAll()`, behind **Make every preview now** in the sources sheet, is the same sweep with the
+written-off list emptied first, so a codec installed since gets its chance. `tally()` feeds the
+line under it — ready, total, and the ones nothing could draw — which is what tells the user
+whether the blank tiles are the panel's doing or the files'. A frame that arrives while its tile
+is already on screen finds it through `BOXES`, a path-to-tile map rebuilt with the grid; without
+it a clip drawn by the background sweep stayed blank until the grid was built again. `FLIGHT`
+holds the paths being drawn, so scrolling past a clip mid-draw no longer queues it a second
+time — with a sweep running, that had been doubling the work on a big library.
+
 `reveal()` opens Explorer with the file selected, over Node's `child_process` first, CEP's own
 `createProcess` second, and the default file handler last: explorer.exe exits 1 even when it
 worked, so what matters is having another way through, not reading its result.
