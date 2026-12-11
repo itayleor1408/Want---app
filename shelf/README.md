@@ -110,7 +110,10 @@ asks Explorer's own thumbnail provider instead, through `host/thumbs.ps1`. One P
 the whole batch; the frames land in the same cache and look no different.
 
 If even Windows has no frame for a clip, the tile keeps its icon and says what the file is —
-`MOV`, `MXF` — with its length beside it, and Shelf does not try it again. Deleting
+`MOV`, `MXF` — with its length beside it, and Shelf does not try it again. When that happens to
+a lot of clips at once the line under **Make every preview now** says which of the two it was:
+Windows holding no frame for them, which means the codec, or PowerShell never having run, with
+the reason it gave. Deleting
 `%APPDATA%\Shelf\thumbs` makes it build them all again.
 
 ## Why clicking and not dragging

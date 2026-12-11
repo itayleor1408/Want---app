@@ -311,6 +311,8 @@ const WORDS={
   of:(n,m)=>n+' מתוך '+m, boxTitle:'תיקיות הבירולים',
   foldersWhy:'מכאן מורכבת הרשימה: תיקיות שלמות, קבצים בודדים, והקבוצות שאתה מסדר בהן את הקליפים. הכול נשמר, גם אחרי שסוגרים את אפטר אפקט.',
   add:'הוספת תיקייה',addFiles:'הוספת סרטונים',close:'סגירה',remove:'הסרה',rename:'שינוי שם',
+  shellBad:'ווינדוס לא ענה',shellGone:'PowerShell לא רץ',
+  shellCodec:'ווינדוס לא מחזיק תמונה לקליפים האלה. תפתח את התיקייה ב-Explorer: אם גם שם הם נראים כאייקון ריק, תתקין "HEVC Video Extensions" מה-Microsoft Store ותלחץ כאן שוב.',
   prep:'הכן עכשיו את כל התצוגות',prepDone:'כל התצוגות מוכנות',
   prepWhy:(n,all,no)=>all?(n+' מתוך '+all+' מוכנות'+(no?' · '+no+' קליפים שגם ווינדוס לא הצליח להוציא מהם תמונה':'')+
     '. כל תצוגה נבנית פעם אחת ונשמרת, אז גלילה אחר כך היא מיידית. לחיצה כאן מנסה מחדש גם את אלה שנכשלו.'):'',
@@ -356,6 +358,8 @@ const WORDS={
   of:(n,m)=>n+' of '+m, boxTitle:'B-roll folders',
   foldersWhy:'What the list is made of: whole folders, single files, and the groups you sort clips into. All of it is remembered, so it is still here next time you open After Effects.',
   add:'Add a folder',addFiles:'Add videos',close:'Close',remove:'Remove',rename:'Rename',
+  shellBad:'Windows did not answer',shellGone:'PowerShell did not run',
+  shellCodec:'Windows holds no frame for these clips. Open the folder in Explorer: if they are blank icons there too, install "HEVC Video Extensions" from the Microsoft Store and press this again.',
   prep:'Make every preview now',prepDone:'Every preview is ready',
   prepWhy:(n,all,no)=>all?(n+' of '+all+' ready'+(no?' · '+no+' Windows has no frame for either':'')+
     '. Each one is built once and kept, so scrolling afterwards is instant. Pressing this tries the failed ones again.'):'',
@@ -576,7 +580,7 @@ function shown(){
  */
 const THUMB=320;
 let CDIR=null,QUEUE=[],BUSY=0,DONE=0,TOTAL=0,SWEPT=false;
-let SHELLQ=[],SHELLBUSY=false,NOSHELL=false;
+let SHELLQ=[],SHELLBUSY=false,NOSHELL=false,SHELLWHY='';
 const FLIGHT=new Set();      // paths being drawn right now, so nothing is drawn twice
 let CP=null;try{CP=require('child_process')}catch(e){}
 /* what neither Chromium nor Windows itself could draw. The name carries a 2 because the
@@ -717,17 +721,30 @@ function canShell(){
 function shellRun(){
   const dir=cacheDir(),jobs=SHELLQ;
   SHELLQ=[];SHELLBUSY=true;
+  let ready=false,err='';          // did PowerShell get as far as being able to answer
   const left={},lines=[];
   for(const j of jobs){const k=keyOf(j.c);left[k]=j;FLIGHT.add(j.c.path);
     lines.push(k+'\t'+j.c.path.replace(/\//g,'\\'))}
   const list=dir+'/queue.txt';
   const over=()=>{
-    for(const k in left){giveUp(left[k].c);paintNone(left[k].box,left[k].c);
-      FLIGHT.delete(left[k].c.path);DONE++}
+    /* A clip is only written off when Windows itself said no to it. If the batch never got
+       going, these clips were never asked about - writing them off would hide the one thing
+       worth knowing, and would do it four hundred times over. */
+    for(const k in left){
+      if(ready){giveUp(left[k].c);paintNone(left[k].box,left[k].c)}
+      FLIGHT.delete(left[k].c.path);DONE++;
+    }
+    if(!ready){
+      NOSHELL=true;
+      SHELLWHY=err||t('shellGone');
+      toast(t('shellBad')+' · '+SHELLWHY,true);
+    }
     SHELLBUSY=false;pump();
   };
   const ran=(line)=>{
+    if(line==='ready'){ready=true;return}
     const sp=line.indexOf(' ');if(sp<0)return;
+    if(line.slice(0,sp)==='fail'){err=line.slice(sp+1).trim().slice(0,160);return}
     const ok=line.slice(0,sp)==='ok',k=line.slice(sp+1).trim(),j=left[k];
     if(!j)return;
     delete left[k];DONE++;FLIGHT.delete(j.c.path);
@@ -747,9 +764,10 @@ function shellRun(){
       buf+=d;let i;
       while((i=buf.indexOf('\n'))>=0){ran(buf.slice(0,i).trim());buf=buf.slice(i+1)}
     });
-    ps.on('error',()=>{NOSHELL=true;over()});
+    if(ps.stderr)ps.stderr.on('data',d=>{if(!err)err=String(d).trim().split(/[\r\n]+/)[0].slice(0,160)});
+    ps.on('error',e=>{err=err||((e&&e.message)||'').slice(0,160);over()});
     ps.on('close',()=>{if(buf.trim())ran(buf.trim());over()});
-  }catch(e){NOSHELL=true;over()}
+  }catch(e){err=err||String(e&&e.message||e).slice(0,160);over()}
 }
 function enqueue(c,box,first){
   if(c.demo||NOPE.has(keyOf(c)))return false;
@@ -777,12 +795,14 @@ function paintPrep(){
   const done=n.ready>=n.all;
   b.textContent=done?t('prepDone'):t('prep');
   b.classList.toggle('pri',!done);
-  w.textContent=t('prepWhy',n.ready,n.all,n.no);
+  // The reason, when there is one, is worth more than the count it would have replaced.
+  const why=SHELLWHY?t('shellBad')+': '+SHELLWHY+' · ':(n.no?t('shellCodec')+' · ':'');
+  w.textContent=why+t('prepWhy',n.ready,n.all,n.no);
 }
 /* Build every preview now, and try the ones that failed again - he may have installed the
    codec since, and a button that quietly skips them would never say so. */
 function prepAll(){
-  NOPE.clear();
+  NOPE.clear();NOSHELL=false;SHELLWHY='';
   try{localStorage.removeItem('shelfNoThumb2')}catch(e){}
   SWEPT=false;
   sheet(false);                      // out of the way, so the bar at the bottom is visible

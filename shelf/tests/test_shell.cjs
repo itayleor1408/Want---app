@@ -25,10 +25,13 @@ await pg.addInitScript(()=>{
   };
   const fakeCp={
     spawn(cmd,args){
-      const outs=[];
-      const h={stdout:{on(_,f){outs.push(f)}},on(ev,f){h['_'+ev]=f}};
-      window.__spawns.push({cmd,args,feed:s=>outs.forEach(f=>f(s)),close:()=>h._close&&h._close(),
-                            err:()=>h._error&&h._error()});
+      const outs=[],errs=[];
+      const h={stdout:{on(_,f){outs.push(f)}},stderr:{on(_,f){errs.push(f)}},
+               on(ev,f){h['_'+ev]=f}};
+      window.__spawns.push({cmd,args,feed:s=>outs.forEach(f=>f(s)),
+                            cry:s=>errs.forEach(f=>f(s)),
+                            close:()=>h._close&&h._close(),
+                            err:m=>h._error&&h._error({message:m||'ENOENT'})});
       return h;
     }
   };
@@ -135,12 +138,87 @@ ok(r4.noshell===true,'a PowerShell that will not start is remembered');
 ok(r4.tried===1,'it is not started again for every clip');
 ok(r4.queued===0&&r4.wroteOff,'and the panel goes back to showing an icon instead of hanging');
 
-// --- 5. the script it calls is really in the extension
+// --- 5. a batch that dies before it can answer writes nothing off
+const r5=await pg.evaluate(async()=>{
+  window.__spawns.length=0;
+  SHELLQ=[];QUEUE=[];BUSY=0;DONE=0;TOTAL=0;SHELLBUSY=false;NOSHELL=false;SHELLWHY='';
+  NOPE.clear();
+  const made=[];
+  for(let i=0;i<4;i++){
+    const c={path:'D:/b/dead_'+i+'.MOV',name:'dead_'+i+'.MOV',ext:'mov',kind:'video',size:i,time:i};
+    made.push(keyOf(c));SHELLQ.push({c:c,box:null});TOTAL++;
+  }
+  shellRun();
+  await new Promise(r=>setTimeout(r,40));
+  // PowerShell could not build its reader: it says so and stops, with no "ready"
+  window.__spawns[0].feed('fail cannot build the thumbnail reader: boom\n');
+  window.__spawns[0].close();
+  await new Promise(r=>setTimeout(r,80));
+  return {wroteOff:made.filter(k=>NOPE.has(k)).length,why:SHELLWHY,noshell:NOSHELL,
+          keys:made,msg:(document.querySelector('#toast span')||{}).textContent||''};
+});
+ok(r5.wroteOff===0,'nothing is written off when Windows was never asked (got '+r5.wroteOff+')');
+ok(/boom/.test(r5.why),'the reason PowerShell gave is kept: '+r5.why);
+ok(r5.noshell===true,'and it is not started again for this batch');
+ok(/did not answer|boom/.test(r5.msg),'the user is told, rather than left with blank tiles');
+
+// --- 6. a batch that did answer writes off what it could not draw
+const r6=await pg.evaluate(async(keys)=>{
+  window.__spawns.length=0;
+  SHELLQ=[];QUEUE=[];BUSY=0;DONE=0;TOTAL=0;SHELLBUSY=false;NOSHELL=false;SHELLWHY='';
+  NOPE.clear();
+  const made=[];
+  for(let i=0;i<3;i++){
+    const c={path:'D:/b/live_'+i+'.MOV',name:'live_'+i+'.MOV',ext:'mov',kind:'video',size:i,time:i};
+    made.push(keyOf(c));SHELLQ.push({c:c,box:null});TOTAL++;
+  }
+  shellRun();
+  await new Promise(r=>setTimeout(r,40));
+  const sp=window.__spawns[0];
+  sp.feed('ready\n');
+  sp.feed('no '+made[0]+'\n');      // the other two are simply never mentioned
+  sp.close();
+  await new Promise(r=>setTimeout(r,80));
+  return {off:made.filter(k=>NOPE.has(k)).length,why:SHELLWHY};
+},null);
+ok(r6.off===3,'all three are written off once Windows has had its say (got '+r6.off+')');
+ok(r6.why==='','and nothing is blamed on PowerShell');
+
+// --- 7. what PowerShell writes to stderr is the reason
+const r7=await pg.evaluate(async()=>{
+  window.__spawns.length=0;
+  SHELLQ=[];QUEUE=[];BUSY=0;DONE=0;TOTAL=0;SHELLBUSY=false;NOSHELL=false;SHELLWHY='';
+  const c={path:'D:/b/z.MOV',name:'z.MOV',ext:'mov',kind:'video',size:1,time:1};
+  SHELLQ.push({c:c,box:null});TOTAL++;
+  shellRun();
+  await new Promise(r=>setTimeout(r,40));
+  window.__spawns[0].cry('running scripts is disabled on this system\r\nAt line:1');
+  window.__spawns[0].close();
+  await new Promise(r=>setTimeout(r,80));
+  return {why:SHELLWHY,off:NOPE.has(keyOf(c))};
+});
+ok(/running scripts is disabled/.test(r7.why),'stderr becomes the reason: '+r7.why);
+ok(/line:1/.test(r7.why)===false,'only its first line, not the stack under it');
+ok(r7.off===false,'and the clip is not blamed for it');
+
+// --- 8. pressing the button starts clean again
+const r8=await pg.evaluate(async()=>{
+  NOSHELL=true;SHELLWHY='something';
+  LIB=[];prepAll();
+  await new Promise(r=>setTimeout(r,400));
+  return {noshell:NOSHELL,why:SHELLWHY,nope:[...NOPE].length};
+});
+ok(r8.noshell===false&&r8.why===''&&r8.nope===0,'the button forgets every verdict and tries again');
+
+// --- 9. the script it calls is really in the extension
 const fs=require('fs');
 const ps1=fs.readFileSync('/home/user/Want---app/shelf/host/thumbs.ps1','utf8');
 ok(/param\(/.test(ps1)&&/\$List/.test(ps1)&&/\$Out/.test(ps1)&&/\$Size/.test(ps1),'thumbs.ps1 takes the three arguments the panel passes');
 ok(/IShellItemImageFactory/.test(ps1),'it asks Explorer for the frame');
 ok(/0x8/.test(ps1),'with THUMBNAILONLY, so a generic icon is never saved as a frame');
+ok(/WriteLine\('ready'\)/.test(ps1),"it says 'ready' before the first clip, so a batch that never started is not mistaken for one that found nothing");
+ok(/ErrorActionPreference = 'Continue'/.test(ps1),'one bad file does not take the batch with it');
+ok(/256, 96/.test(ps1),'and a provider that will not make a big frame is asked for a smaller one');
 ok(/ImageFormat\]::Jpeg/.test(ps1),'and writes a jpeg');
 ok(/WriteLine\(\$said/.test(ps1),'reporting each one as it goes');
 
