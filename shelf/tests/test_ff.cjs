@@ -110,7 +110,7 @@ ok(first.status===0&&t2>500,'and the retry without -ss does get one ('+t2+' byte
 
 // --- the checker looks in the same places the panel does
 const chk=fs.readFileSync(ROOT_CHK,'utf8');
-for(const where of ['TakeReview','WinGet','ffmpeg\\\\bin','imageio_ffmpeg'])
+for(const where of ['TakeReview','WinGet','ffmpeg\\bin','imageio_ffmpeg'])
   ok(chk.includes(where),'Check Shelf.bat looks where the panel looks: '+where);
 ok(/No ffmpeg\./.test(chk),'and says plainly when there is none');
 
