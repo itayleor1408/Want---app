@@ -121,6 +121,30 @@ Windows holding no frame for them, which means the codec, or PowerShell never ha
 the reason it gave. Deleting
 `%APPDATA%\Shelf\thumbs` makes it build them all again.
 
+## Sorting by what is in the clips
+
+**Sort into groups by what is in them**, in the folders menu, goes through the library and files
+each clip under Body, Workout, Sea, Food, Flight, City, Nature, People, Hands, Screen, Car,
+Indoors, Sky, Animals, Night, Text, and AI / render. A clip can land in several — food that also
+looks rendered gets both, so the real can be told from the generated inside one group.
+
+It runs entirely on this computer. ffmpeg takes three frames out of each clip, a small vision
+model turns each frame into 512 numbers, and those are compared against the categories. Nothing
+is uploaded, no account, no key, and no frame ever leaves the machine.
+
+It needs one setup, once: double-click **`Install sorter.bat`**. That installs two Python
+packages and downloads the model, about 90 MB. Shelf works exactly as it did without any of it —
+this is the only part that needs Python. If it says it cannot sort, it says which of the four
+things is missing: Shelf itself older than the sorter, no Python, the packages, or anything else
+repeated word for word. `Check Shelf.bat` answers the same question without pressing anything.
+
+Groups it makes are marked as its own: running it again updates them rather than making a second
+set, and groups you made yourself are never touched. Rename or delete any of them like any other.
+
+A clip that matches nothing stays out of every group, which is the honest answer for a pan across
+a wall. The AI / render category catches obvious 3D, CGI and surreal digital art; it will not
+reliably spot a photoreal generated image, and nothing that runs offline would.
+
 ## Why clicking and not dragging
 
 After Effects accepts no drag out of a CEP panel — Adobe never built that API, and no panel in
