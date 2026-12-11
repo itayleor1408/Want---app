@@ -73,6 +73,48 @@ if(Test-Path -LiteralPath $cache){
   Say '--' 'nothing saved yet - open the panel once and let the bar at the bottom finish'
 }
 
+# 4b - the sorter: Python, its two packages, and the model
+Write-Host ''
+Write-Host 'The sorter (grouping by what is in the clips)'
+$sortPy = Join-Path $Ext 'sorter\sort.py'
+if(-not (Test-Path -LiteralPath $sortPy)){
+  Say '--' 'not part of the installed Shelf'
+  $bad += 'The installed Shelf is older than the sorter. Run Install Shelf.bat again.'
+} else {
+  Say 'ok' 'sort.py is installed'
+  $py = ''
+  if(Get-Command py -ErrorAction SilentlyContinue){ $py = 'py' }
+  elseif(Get-Command python -ErrorAction SilentlyContinue){ $py = 'python' }
+  if(-not $py){
+    Say '--' 'no Python on this computer'
+    $bad += 'The sorter needs Python. Install it from python.org, tick "Add python.exe to PATH" on the first screen, then run Install sorter.bat.'
+  } else {
+    $ver = & $py -c "import sys;print(sys.version.split()[0])" 2>$null
+    Say 'ok' "Python $ver ($py)"
+    $miss = @()
+    foreach($m in 'onnxruntime','numpy'){
+      & $py -c "import $m" 2>$null
+      if($LASTEXITCODE -ne 0){ $miss += $m }
+    }
+    if($miss.Count){
+      Say '--' ("missing: " + ($miss -join ', '))
+      $bad += 'The sorter is missing its packages. Run Install sorter.bat.'
+    } else { Say 'ok' 'onnxruntime and numpy are installed' }
+
+    $model = Join-Path $env:APPDATA 'Shelf\model\clip-vision.onnx'
+    if(Test-Path -LiteralPath $model){
+      $mb = [math]::Round(((Get-Item -LiteralPath $model).Length / 1MB),0)
+      if($mb -lt 80){
+        Say '--' "the model is only $mb MB - it did not finish downloading"
+        $bad += 'The sorter model is incomplete. Run Install sorter.bat again.'
+      } else { Say 'ok' "the model is here, $mb MB" }
+    } else {
+      Say '--' 'the model has not been downloaded'
+      $bad += 'The sorter model is missing. Run Install sorter.bat.'
+    }
+  }
+}
+
 # 5 - can Windows draw YOUR clips?
 Write-Host ''
 Write-Host 'Can Windows produce a frame for your clips?'

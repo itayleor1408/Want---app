@@ -48,15 +48,16 @@ pg.on('pageerror',e=>{fail++;console.log('  PAGEERROR '+e.message)});
 await pg.addInitScript(([catsText])=>{
   Object.defineProperty(navigator,'platform',{get:()=>'Win32'});
   window.__spawns=[];window.__files={};
-  const fakeFs={mkdirSync(){},existsSync:()=>false,statSync(){throw new Error('no')},
+  const fakeFs={mkdirSync(){},existsSync:p=>/sort\.py$/.test(p),statSync(){throw new Error('no')},
     readdirSync:()=>[],
     writeFileSync(p,d){window.__files[p]=String(d)},
     readFileSync(p){if(/cats\.json$/.test(p))return catsText;throw new Error('no '+p)}};
   const fakeCp={spawn(cmd,a,o){
-    const outs=[];const h={stdout:{on(_,f){outs.push(f)}},stderr:{on(){}},
-      on(ev,f){h['_'+ev]=f}};
-    window.__spawns.push({cmd,a,env:(o&&o.env)||{},
-      feed:s=>outs.forEach(f=>f(s)),close:()=>h._close&&h._close(),
+    const outs=[];const h={stdout:{on(_,f){outs.push(f)}},on(ev,f){h['_'+ev]=f}};
+    const errs=[];h.stderr={on(_,f){errs.push(f)}};
+    window.__spawns.push({cmd,a,env:(o&&o.env)||{},done:false,
+      feed:s=>outs.forEach(f=>f(s)),cry:s=>errs.forEach(f=>f(s)),
+      close:()=>h._close&&h._close(),
       err:()=>h._error&&h._error(new Error('ENOENT'))});
     return h;}};
   window.require=m=>{if(m==='fs')return fakeFs;if(m==='child_process')return fakeCp;
@@ -127,6 +128,66 @@ const twice=await pg.evaluate(k=>{
 ok(twice.filter(c=>c.auto).length===1,'the old automatic groups are replaced, not doubled: '+
    JSON.stringify(twice));
 ok(twice.some(c=>c.n==='My own'),'and a group he made himself is left alone');
+
+// ---- the four ways it can be unavailable each say their own thing
+const says=await pg.evaluate(()=>{
+  const out={};
+  const run=()=>{SORTING=false;SORTWHY='';window.__spawns.length=0;sortRun();
+                 return SORTWHY};
+  // Shelf itself is older than the sorter
+  const real=window.require;
+  window.__noPy=true;
+  out.old=(()=>{const f=require('fs');const was=f.existsSync;f.existsSync=()=>false;
+    const r=run();f.existsSync=was;return r})();
+  out.oldSpawned=window.__spawns.length;
+  return out;
+});
+ok(/Install Shelf\.bat|Install Shelf/.test(says.old),
+   'a Shelf without the sorter says to update Shelf, not to install the sorter: '+says.old);
+ok(says.oldSpawned===0,'and does not go looking for a python it would not use');
+
+const noPy=await pg.evaluate(()=>new Promise(res=>{
+  SORTING=false;SORTWHY='';window.__spawns.length=0;
+  sortRun();
+  // every python it knows of refuses to start
+  const tick=()=>{
+    const left=window.__spawns.filter(s=>!s.done);
+    if(left.length){left.forEach(s=>{s.done=true;s.err()});return setTimeout(tick,20)}
+    setTimeout(()=>res({why:SORTWHY,tried:window.__spawns.length,sorting:SORTING}),60);
+  };
+  setTimeout(tick,20);
+}));
+ok(noPy.tried>=3,'it tries every python it knows of first: '+noPy.tried);
+ok(/python\.org|Python/i.test(noPy.why),'then says there is no Python: '+noPy.why);
+ok(noPy.sorting===false,'and stops saying it is sorting');
+
+const noPkg=await pg.evaluate(()=>new Promise(res=>{
+  SORTING=false;SORTWHY='';window.__spawns.length=0;
+  sortRun();
+  setTimeout(()=>{
+    const sp=window.__spawns[0];
+    sp.cry("ModuleNotFoundError: No module named 'onnxruntime'");
+    sp.feed('{"ok":false,"step":"fatal","why":"No module named onnxruntime"}\n');
+    sp.close();
+    setTimeout(()=>res({why:SORTWHY,sorting:SORTING}),80);
+  },30);
+}));
+ok(/Install sorter|sorter\.bat/i.test(noPkg.why),
+   'a python with no packages says to run the sorter installer: '+noPkg.why);
+ok(noPkg.sorting===false,'and stops');
+
+const broke=await pg.evaluate(()=>new Promise(res=>{
+  SORTING=false;SORTWHY='';window.__spawns.length=0;
+  sortRun();
+  setTimeout(()=>{
+    const sp=window.__spawns[0];
+    sp.cry('Traceback (most recent call last)\nOSError: something odd');
+    sp.feed('{"ok":true,"step":"start","total":2}\n');
+    sp.close();
+    setTimeout(()=>res(SORTWHY),80);
+  },30);
+}));
+ok(/something odd/.test(broke),'anything else is repeated word for word: '+broke);
 
 await b.close();
 console.log(fail?fail+' of '+(pass+fail)+' checks FAILED':'all '+pass+' checks passed');

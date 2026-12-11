@@ -318,7 +318,12 @@ const WORDS={
   shellCodec:'ווינדוס לא מחזיק תמונה לקליפים האלה. תפתח את התיקייה ב-Explorer: אם גם שם הם נראים כאייקון ריק, תתקין "HEVC Video Extensions" מה-Microsoft Store ותלחץ כאן שוב.',
   sort:'סדר לקבוצות לפי מה שרואים',sortGo:'מסדר',
   sortWhy:'מסתכל על כמה פריימים מכל קליפ ומכניס אותו לקבוצות — גוף, אימון, ים, אוכל, טיסה, עיר, טבע ועוד. הכל רץ על המחשב שלך, שום פריים לא יוצא החוצה. קבוצות שיצרת בעצמך לא נוגעים בהן.',
-  sortNo:'צריך להתקין פעם אחת את המסדר: תריץ את Install sorter.bat מתיקיית shelf.',
+  sortNo:'צריך להתקין פעם אחת את המסדר: תריץ את Install sorter.bat.',
+  sortOld:'הגרסה המותקנת של Shelf לא כוללת את המסדר. תריץ שוב את Install Shelf.bat, ואז את Install sorter.bat.',
+  sortNoPy:'לא נמצא פייתון במחשב. תתקין מ-python.org — ותסמן "Add python.exe to PATH" במסך הראשון — ואז תריץ את Install sorter.bat.',
+  sortNoPkg:'פייתון קיים אבל החבילות חסרות. תריץ את Install sorter.bat.',
+  sortNoNode:'הפאנל לא מצליח להריץ תוכניות. תריץ שוב את Install Shelf.bat ותפתח מחדש את אפטר אפקט או פרמייר.',
+  sortBroke:'המסדר נפל',
   sortDone:(g,c)=>c+' קליפים סודרו ל-'+g+' קבוצות',
   sortNone:'אף קליפ לא התאים לקטגוריה. אם כל התצוגות ריקות, תכין אותן קודם.',
   prep:'הכן עכשיו את כל התצוגות',prepDone:'כל התצוגות מוכנות',
@@ -371,7 +376,12 @@ const WORDS={
   shellCodec:'Windows holds no frame for these clips. Open the folder in Explorer: if they are blank icons there too, install "HEVC Video Extensions" from the Microsoft Store and press this again.',
   sort:'Sort into groups by what is in them',sortGo:'Sorting',
   sortWhy:'Looks at a few frames of each clip and files it under Body, Workout, Sea, Food, Flight, City, Nature and more. All on this machine, no frame leaves it. Groups you made yourself are left alone.',
-  sortNo:'The sorter has to be installed once: run Install sorter.bat from the shelf folder.',
+  sortNo:'The sorter has to be installed once: run Install sorter.bat.',
+  sortOld:'The installed Shelf does not carry the sorter. Run Install Shelf.bat again, then Install sorter.bat.',
+  sortNoPy:'No Python on this computer. Install it from python.org — tick "Add python.exe to PATH" on the first screen — then run Install sorter.bat.',
+  sortNoPkg:'Python is here but the packages are not. Run Install sorter.bat.',
+  sortNoNode:'The panel cannot start programs. Run Install Shelf.bat again and reopen After Effects or Premiere.',
+  sortBroke:'The sorter stopped',
   sortDone:(g,c)=>c+' clips sorted into '+g+' groups',
   sortNone:'No clip matched a category. If every preview is blank, make those first.',
   prep:'Make every preview now',prepDone:'Every preview is ready',
@@ -913,7 +923,7 @@ function prepAll(){
  * It runs here and only here - no frame leaves the machine - and it is optional: Shelf works
  * exactly as before without it.
  */
-let SORTING=false,CATNAME=null;
+let SORTING=false,CATNAME=null,SORTWHY='';
 /* The category names live with the vectors the sorter compares against, so there is one
    list to keep in step rather than two. Only the names are kept here. */
 function catNames(){
@@ -933,25 +943,42 @@ function pyTries(){
                  [la+'/Programs/Python/Python311/python.exe',[]]);
   return out;
 }
+/* Four different things can stop the sorter and they have four different answers, so the
+   one that happened is the thing to say - not "install it", which was true of none of them. */
+function sortFail(why){
+  SORTING=false;DONE=0;TOTAL=0;paintProgress();
+  SORTWHY=why;paintSort();
+  toast(why,true);
+}
+function paintSort(){
+  const b=$('#srt');if(!b)return;
+  b.textContent=SORTING?t('sortGo'):t('sort');
+  $('#srtw').textContent=(SORTWHY?SORTWHY+' · ':'')+t('sortWhy');
+}
 function sortRun(){
   if(SORTING)return;
   const dir=cacheDir();
-  if(!CP||!FS||!ROOT||!dir){toast(t('sortNo'),true);return}
+  if(!CP||!FS||!ROOT||!dir)return sortFail(t('sortNoNode'));
+  try{ if(!FS.existsSync(ROOT+'/sorter/sort.py'))return sortFail(t('sortOld')) }catch(e){}
   const clips=LIB.filter(c=>!c.demo);
   if(!clips.length)return;
-  SORTING=true;
+  SORTING=true;SORTWHY='';
   sheet(false);
   const job=dir+'/../sort-job.json';
   try{
     FS.writeFileSync(job,JSON.stringify({frames:3,clips:clips.map(c=>({
       key:keyOf(c),path:String(c.path).replace(/\//g,'\\'),dur:META[keyOf(c)]||0}))}),'utf8');
-  }catch(e){SORTING=false;toast(t('sortNo'),true);return}
+  }catch(e){return sortFail(t('sortNoNode'))}
 
   const tries=pyTries();
   const found={};                       // key -> tags, filled as the lines come back
-  let at=0;
+  let at=0,cry='',ran=false;            // did any python start at all, and what did it say
   const go=()=>{
-    if(at>=tries.length){SORTING=false;paintProgress();toast(t('sortNo'),true);return}
+    if(at>=tries.length){
+      if(!ran)return sortFail(t('sortNoPy'));
+      if(/No module named/i.test(cry))return sortFail(t('sortNoPkg'));
+      return sortFail(cry?t('sortBroke')+': '+cry:t('sortNo'));
+    }
     const [cmd,pre]=tries[at++];
     let started=false,buf='',n=0,all=clips.length;
     let p=null;
@@ -962,6 +989,8 @@ function sortRun(){
     const line=txt=>{
       let r=null;try{r=JSON.parse(txt)}catch(e){return}
       started=true;
+      ran=true;
+      if(r.ok===false&&r.step==='fatal'){cry=String(r.why||'').slice(0,160);return}
       if(r.step==='model'&&r.pct!=null){DONE=r.pct;TOTAL=100;paintProgress();return}
       if(r.step==='start'){all=r.total||all;DONE=0;TOTAL=all;paintProgress();return}
       if(r.key){n++;DONE=n;TOTAL=all;paintProgress();
@@ -969,9 +998,15 @@ function sortRun(){
     };
     p.stdout.on('data',d=>{buf+=d;let i;
       while((i=buf.indexOf('\n'))>=0){line(buf.slice(0,i).trim());buf=buf.slice(i+1)}});
+    if(p.stderr)p.stderr.on('data',d=>{ran=true;
+      const m=String(d).trim().split(/[\r\n]+/).filter(Boolean).pop();
+      if(m)cry=m.slice(0,160)});
     p.on('error',()=>{if(!started)go()});           // this python is not here: try the next
     p.on('close',()=>{
-      if(!started)return go();
+        if(!started)return go();
+      if(cry&&!Object.keys(found).length){
+        return sortFail(/No module named/i.test(cry)?t('sortNoPkg'):t('sortBroke')+': '+cry);
+      }
       SORTING=false;DONE=0;TOTAL=0;paintProgress();
       sortSave(clips,found);
     });
@@ -1081,7 +1116,7 @@ function paint(){
   $('#bl').textContent=LANG==='he'?'EN':'עב';
   $('#sh2').textContent=t('sources');$('#shp').textContent=t('foldersWhy');
   $('#addfl').textContent=t('addFiles');
-  $('#srt').textContent=SORTING?t('sortGo'):t('sort');$('#srtw').textContent=t('sortWhy');
+  paintSort();
   $('#impg').textContent=t('impGroups');$('#impw').textContent=t('impWhy');
   if(!$('#sheet').hidden)paintPrep();
   $('#badd').title=t('addTo');$('#badd').innerHTML=icon.plus;
